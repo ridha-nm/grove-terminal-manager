@@ -15,7 +15,7 @@
 ./update.sh                       # git pull + rebuild + reinstall + restart
 ./build.sh                        # build dist/Grove.app
 ./install.sh                      # install CLI + Claude hooks + app, restart
-git tag v0.3.0 && git push origin v0.3.0   # triggers Actions → release Grove.zip + SHA256.txt
+git tag v0.3.0 && git push origin v0.3.0   # triggers Actions → release Grove.zip + SHA256.txt + notes from RELEASE_NOTES.md
 gh run watch                      # watch release build
 ```
 Dev: `GROVE_DEV_WINDOW=1 ./dist/Grove.app/Contents/MacOS/Grove` opens popup UI in a window;
