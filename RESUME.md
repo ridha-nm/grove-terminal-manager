@@ -1,0 +1,44 @@
+# Resume / handoff — Pixel Grove
+
+**Repo:** https://github.com/ridha-nm/grove-terminal-manager (public, MIT)
+**Local:** `/Users/ridhamohamed/Terminal Manager` (branch `main`, tracks origin)
+**Latest release:** `v0.2.2` (assets: `Grove.zip`, `SHA256.txt`), app installed at `/Applications/Grove.app`.
+
+## Current state (all done, deployed, released)
+- Agent terminals tracked: Claude Code hooks + process scan (VS Code / Terminal / iTerm agent CLIs); plain shells ignored.
+- 40 animals, mini habitats, 5 backgrounds, top-3 rotation + per-terminal pencil, toasts with animal, jump (VS Code exact folder window), lightweight auto-update, atomic swap, clean header/legend layout.
+- README rewritten (no sprite-source info), SPEC.md, CHANGELOG.md, RESUME.md.
+- Update loop fixed in v0.2.2 (no test env hooks; helper env sanitized).
+
+## Quick commands
+```sh
+./update.sh                       # git pull + rebuild + reinstall + restart
+./build.sh                        # build dist/Grove.app
+./install.sh                      # install CLI + Claude hooks + app, restart
+git tag v0.3.0 && git push origin v0.3.0   # triggers Actions → release Grove.zip + SHA256.txt
+gh run watch                      # watch release build
+```
+Dev: `GROVE_DEV_WINDOW=1 ./dist/Grove.app/Contents/MacOS/Grove` opens popup UI in a window;
+`GROVE_TEST_JUMP=<tty>` fires click-to-jump on launch; `GROVE_CHECK_UPDATE_NOW=1` forces update check.
+(Never export GROVE_* vars around `open /Applications/Grove.app` — they can leak into relaunches.)
+
+## Key files
+- `app/GroveApp.swift` — app/store/scanning/toast/jump/updater
+- `app/scene.html` — renderer, habitats, setup/settings, legend, update pill
+- `app/animals/*.json` (40 packs), `app/backgrounds/*.png`, `app/icons/`
+- `bin/grove-status`, `hooks/claude-hook.sh`
+- `.github/workflows/release.yml`
+
+## Known limits / next ideas
+- Colours customisation disabled (roles/palettes data + tooling still in repo: `bin/grove-actions2pack.py`, `grove-palette-check.py`, etc. — gitignored outputs, some scripts untracked?).
+- Ad-hoc signed: Gatekeeper/notifications require right-click open / installer xattr; Apple Developer ID would enable real system notifications + Sparkle 2 auto-update.
+- VS Code jump selects window by folder (`code --reuse-window <cwd>`) — exact terminal tab inside VS Code not selected (would need Accessibility API or a VS Code extension).
+- Terminal.app/jump uses tty matching; iTerm2 script mirrors it (not tested here — iTerm not installed).
+- Sparkle: integrate once Developer ID exists (see SPEC/README update section).
+- Tracking: only agent terminals by design; if a new agent CLI appears add keyword in Swift `syncAgentProcesses` + `applyTerminalScan`.
+
+## Gotchas
+- `~/.grove/config.json` is per-user; keep `setupDone`, `theme`, `favorites`, `assign`.
+- Release workflow builds on `macos-latest` (arm64) — Apple Silicon only.
+- GitHub repo `Pantas-bd/grove-terminal-manager` was deleted; only `ridha-nm` exists.
+- `.env` / SpriteCook key is gitignored, not needed by the app.
