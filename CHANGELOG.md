@@ -6,6 +6,7 @@
 - Removed ground shadow for underwater animals (mermaid, otter, bubbleshell).
 - Added README screenshots (`docs/screenshots/`: garden, space, ocean) and `PROMPT-NEW-CHARACTER.md` (Gemini prompt for a new 4×4 = 16-frame character from a description or reference image).
 - Updated README, SPEC, RESUME, CHANGELOG and RELEASE_NOTES for 41 animals + space habitat.
+- Verified jump + toast flows: VS Code folder-window jumps, Terminal.app tab jump, needs-you + Claude-finished toasts and click-to-jump. (iTerm2 not installed — untested.)
 
 ## v0.2.2 — 2026-12-19
 - Fixed update loop / Dock pulsing: removed test-only env hooks (`GROVE_FAKE_CURRENT_VERSION`, `GROVE_TEST_INSTALL_UPDATE`) that could leak through relaunch and re-trigger updates every ~3s.

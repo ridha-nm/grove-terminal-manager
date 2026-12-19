@@ -144,7 +144,9 @@ F. POCKET CREATURES (original monster-collecting creatures)
 
 G. FANTASY & MISCELLANEOUS
 - dragon, unicorn, phoenix, griffin, slime, ghost, fairy, robot, astronaut,
-  little alien, star slug
+  little alien, star slug, mini-reid (crimson imp, lavender leaf ears, navy
+  feelers, cobalt claws, blank white eyes, dark curved skin lines, blue shield
+  emblem)
 
 ## START
 

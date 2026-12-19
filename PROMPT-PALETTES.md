@@ -16,7 +16,7 @@ Suggest 8 alternative HEX colours for EACH part that:
 4. each colour must work for that part alone (other parts stay original).
 5. Output ONLY valid JSON (no comments), this exact shape:
 { "<animal>": { "<part>": ["#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb", "#rrggbb"] }, ... }
-   Include every animal and every part listed (40 animals total).
+   Include every animal and every part listed (41 animals total).
 
 Animals and their changeable parts:
 - alpaca (Alpaca): fur (current: #c89588, #b08f83, #c6a495)
@@ -43,6 +43,7 @@ Animals and their changeable parts:
 - lion (Lion): fur (current: #754832, #9d5f3e, #7d553d)
 - llama (Llama): fur (current: #bb866c, #e8b18e, #be9478)
 - mermaid (Mermaid): hair (current: #9f4c67, #ba5871, #c2647b); skin (current: #eca29b, #f8b9ae, #e5b8a9); tail (current: #55bbb3, #4aaaac, #86c7c9)
+- mini-reid (Mini Reid): fur (current: #7c324e, #be6687, #a44967); accent (current: #3a6dab, #36629f, #2b4a86); magenta (current: #b87fb8); magenta2 (current: #c67fac)
 - moonmoth (Moonmoth): fur (current: #c6e2d3, #c3e5d5, #c6e4d6); accent (current: #bda9b2, #b093a0, #bb9aa4); red (current: #d4bebb, #e2c1b9, #ead0c0); cyan (current: #a9bfc6, #b5c1c5, #a5aebc); cream (current: #ced5c8)
 - mouse (Mouse): fur (current: #adb3b9, #afb4ba, #aeb4b9); cream (current: #cfd3d6)
 - otter (Otter): fur (current: #bd8166, #c8957a, #be896a); accent (current: #95bfcd, #7ba9b9)

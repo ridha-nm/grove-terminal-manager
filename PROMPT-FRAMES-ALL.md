@@ -86,6 +86,7 @@ outlines, cozy warm palette, crisp pixel art."
 38. dragon (baby pastel) — curled breathe | puffing tiny smoke ring | wing wave | joyful flap jump with stars
 39. unicorn (fluffy baby, rainbow mane) — standing mane sway | sprinkling rainbow sparkles | hoof wave / head tilt | gallop leap with hearts
 40. robot (tiny round friendly robot) — standby antenna blink | sorting gears, beep | bent-arm wave | antenna sparkle dance
+41. mini-reid (crimson six-limbed imp, lavender leaf ears, navy feelers, cobalt claws, blank white eyes, dark curved skin lines, blue shield emblem) — gentle breathing + feelers sway | juggling a glowing thread ball with four arms | waving a blue claw + alert hop | happy jump with sparkles
 
 ## AFTER EACH IMAGE
 Check: (1) 4 columns x 4 rows = 16 cells, (2) each row is 4 real animation
@@ -93,7 +94,7 @@ frames of ITS action (frame-to-frame changes visible, loops smoothly), (3) 4
 rows = 4 DIFFERENT actions, (4) super cute, (5) transparent background,
 (6) no text / bubbles / numbers. If any row is static or wrong -> regenerate
 that sheet before continuing. Continue immediately with the next animal until
-all 40 sheets are done, then list the finished animals.
+all 41 sheets are done, then list the finished animals.
 ```
 
-Save sheets as `~/Downloads/gemini-01.png` … `gemini-40.png` (same order as list) — then tell Claude to convert: 4×4 split → 4 frames × 4 states, 64×64 grid, scale 1.
+Save sheets as `~/Downloads/gemini-01.png` … `gemini-41.png` (same order as list) — then tell Claude to convert: 4×4 split → 4 frames × 4 states, 64×64 grid, scale 1.

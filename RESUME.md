@@ -11,6 +11,8 @@
 - README has screenshots (`docs/screenshots/garden.png`, `space.png`, `ocean.png`); `PROMPT-NEW-CHARACTER.md` added for generating new 4×4 (16-frame) animals from a description or image.
 - README, SPEC.md, CHANGELOG.md, RELEASE_NOTES.md, RESUME.md updated.
 - Update loop fixed in v0.2.2 (no test env hooks; helper env sanitized).
+- **Verified 2026-12-19**: VS Code folder-window jump (`ttys002` Terminal Manager, `ttys011` Agentic v3 Dashboard Testing), Terminal.app tab jump (`ttys000` selected tab `/dev/ttys000`); needs-you toast (PermissionRequest) and Claude-finished toast (Stop) both show animated animal + project + detail, click → jump + dismiss, auto-dismiss ~6s. iTerm2 not installed — untested.
+- Note: toast panel sits at statusBar level and is partly covered while the popup is open (popup is higher level).
 
 ## Quick commands
 ```sh
@@ -21,7 +23,7 @@ git tag v0.3.0 && git push origin v0.3.0   # triggers Actions → release Grove.
 gh run watch                      # watch release build
 ```
 Dev: `GROVE_DEV_WINDOW=1 ./dist/Grove.app/Contents/MacOS/Grove` opens popup UI in a window;
-`GROVE_TEST_JUMP=<tty>` fires click-to-jump on launch; `GROVE_CHECK_UPDATE_NOW=1` forces update check.
+`GROVE_DEV_WINDOW=1 GROVE_TEST_JUMP=<tty> ./dist/Grove.app/Contents/MacOS/Grove` fires click-to-jump on launch (needs the dev window so the webview loads); `GROVE_CHECK_UPDATE_NOW=1` forces update check.
 (Never export GROVE_* vars around `open /Applications/Grove.app` — they can leak into relaunches.)
 
 ## Key files

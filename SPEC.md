@@ -90,3 +90,10 @@ Config writes are done by Swift (`saveConfig`) on messages from the web view.
 - Toast on attention and on Claude done: animated animal + project + detail; click → jump.
 - Theme change alters backdrop only; animals unchanged.
 - Update flow from release: pill appears; click installs, verifies hash, relaunches; no loop, no missing-bundle window.
+
+### Verified 2026-12-19
+- VS Code jump: `ttys002` → Terminal Manager window focused/frontmost; `ttys011` → Agentic v3 Dashboard Testing window focused/frontmost.
+- Terminal.app jump: `ttys000` → Terminal frontmost, window 1 selected tab tty = `/dev/ttys000`.
+- iTerm2 jump: not tested (iTerm2 not installed on this Mac; AppleScript path mirrors Terminal.app).
+- Needs-you toast (`PermissionRequest`): toast shows animated animal, `GROVE · NEEDS YOU`, project + detail; click jumps to VS Code and closes; auto-dismiss after ~6s.
+- Claude-finished toast (`Stop` from `working`): toast shows animated animal, `GROVE · CLAUDE FINISHED`, project + detail; click jumps and closes.

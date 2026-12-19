@@ -169,6 +169,9 @@ consistent character, pixel art, no text, no grid lines."
 40. robot — tiny round friendly robot
     idle: standby | working: beeping antenna, sorting gears
     attention: waving bent arm | done: happy antenna sparkle dance
+41. mini-reid — crimson six-limbed imp, lavender leaf ears, navy feelers, cobalt claws, blank white eyes, dark curved skin lines, blue shield emblem
+    idle: gentle breathing + feelers sway | working: juggling a glowing thread ball with four arms
+    attention: waving a blue claw + alert hop | done: happy jump with sparkles
 
 If I ask for more animals later, use the same 4-action rule and same style.
 
@@ -209,7 +212,7 @@ Horizon sits around y≈100. Match these palettes:
 After each image: confirm (1) 2x2 with 4 DIFFERENT actions for animals or full
 background for themes, (2) cute, (3) transparent background for animals, (4) no
 text, (5) consistent style. Then immediately continue with the next item in the
-list until ALL 40 animals and ALL 5 backgrounds are done. List the completed
+list until ALL 41 animals and ALL 5 backgrounds are done. List the completed
 items at the end.
 ```
 

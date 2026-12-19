@@ -86,4 +86,4 @@ or just click the update bar inside the app when a new release exists.
 
 Config `~/.grove/config.json`: `theme`, `favorites` (top 3), `assign` (per-terminal animal from pencil), `setupDone`. Colour customisation is disabled; animals use their original colours.
 
-Dev: `GROVE_DEV_WINDOW=1 ./dist/Grove.app/Contents/MacOS/Grove` opens the popup UI in a normal window; `GROVE_TEST_JUMP=<worker-id>` fires click-to-jump on launch.
+Dev: `GROVE_DEV_WINDOW=1 ./dist/Grove.app/Contents/MacOS/Grove` opens the popup UI in a normal window; `GROVE_DEV_WINDOW=1 GROVE_TEST_JUMP=<worker-id> ./dist/Grove.app/Contents/MacOS/Grove` fires click-to-jump on launch.

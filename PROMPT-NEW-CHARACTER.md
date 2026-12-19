@@ -1,6 +1,6 @@
 # Gemini prompt — add ANY new character (description or image)
 
-Paste everything in the block below into Gemini, then give it a **description** or attach a **reference image**. It produces a **4×4 sheet = 16 cells** (4 states × 4 animation frames, same layout as the 40 built-in animals), stops for your approval, then gives the exact steps to add the pack to Pixel Grove.
+Paste everything in the block below into Gemini, then give it a **description** or attach a **reference image**. It produces a **4×4 sheet = 16 cells** (4 states × 4 animation frames, same layout as the built-in animals), stops for your approval, then gives the exact steps to add the pack to Pixel Grove.
 
 ---
 
@@ -231,5 +231,5 @@ instead of blue), no shield emblem, spots instead of scales — keep the crimson
   the **same scale and ground baseline in all 16 cells** (inside each row frames
   can bob/blink/animate). The app trims transparent padding per state, so rows
   with slightly different cell padding still stand on the ground.
-- Existing 40 built-in animals were made the same way: `4 states × 4 frames = 16`.
+- Existing built-in animals (41, incl. mini-reid) were made the same way: `4 states × 4 frames = 16`.
 - Underwater characters (mermaid, otter, bubbleshell) get no ground shadow.
