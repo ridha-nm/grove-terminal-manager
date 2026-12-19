@@ -913,7 +913,6 @@ final class GroveStore: ObservableObject {
     // MARK: - Lightweight self-update (GitHub Releases)
 
     private func currentVersion() -> String {
-        if let v = ProcessInfo.processInfo.environment["GROVE_FAKE_CURRENT_VERSION"], !v.isEmpty { return v }
         return (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0.0"
     }
 
@@ -962,9 +961,6 @@ final class GroveStore: ObservableObject {
             let ver = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
             DispatchQueue.main.async {
                 self.updateState = ["available": true, "version": ver, "url": z, "sha_url": shaURL ?? ""]
-                if ProcessInfo.processInfo.environment["GROVE_TEST_INSTALL_UPDATE"] == "1" {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.installUpdate() }
-                }
             }
         }.resume()
     }
@@ -1054,6 +1050,10 @@ final class GroveStore: ObservableObject {
                 hp.standardInput = FileHandle.nullDevice
                 hp.standardOutput = FileHandle.nullDevice
                 hp.standardError = FileHandle.nullDevice
+                var cleanEnv = ProcessInfo.processInfo.environment
+                for k in cleanEnv.keys where k.hasPrefix("GROVE_") { cleanEnv.removeValue(forKey: k) }
+                cleanEnv["GROVE_UPDATED_APP"] = destApp
+                hp.environment = cleanEnv
                 try hp.run()
             } catch {
                 DispatchQueue.main.async { self.updateState["installing"] = false; self.updateState["error"] = true }
