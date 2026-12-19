@@ -1,0 +1,13 @@
+.env
+.venv/
+dist/
+generated/
+imports/
+user-packs/
+app/icons/AppIcon.iconset/
+showcase.html
+palette-check.html
+parts-picker.html
+mini-habitats.html
+.DS_Store
+__pycache__/

@@ -1,0 +1,174 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Grove — pack preview</title>
+<style>
+  body { margin: 0; background: #14162b; color: #ffe9c9; font-family: ui-monospace, Menlo, monospace; padding: 18px; }
+  h1 { font-size: 16px; letter-spacing: 3px; margin: 0 0 4px; }
+  p.hint { color: #9b90c4; font-size: 11px; margin: 0 0 14px; }
+  #drop { border: 2px dashed #3d3766; padding: 14px; text-align: center; font-size: 12px; color: #c9b6e4; cursor: pointer; margin-bottom: 16px; }
+  #drop.hover { border-color: #ffe9c9; color: #fff; }
+  .pack { background: #1d2044; border: 2px solid #3d3766; margin-bottom: 16px; padding: 12px; }
+  .pack h2 { font-size: 13px; margin: 0 0 8px; letter-spacing: 1px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; }
+  .state { text-align: center; }
+  .state canvas { display: block; background: #0f1330; image-rendering: pixelated; border: 2px solid #2c2a52; }
+  .state span { font-size: 9px; letter-spacing: 1.5px; color: #9b90c4; display: block; margin-top: 4px; }
+  select { background: #0f1330; color: #ffe9c9; border: 2px solid #3d3766; font-family: inherit; font-size: 11px; padding: 3px 6px; }
+  .meta { font-size: 10px; color: #9b90c4; margin-top: 6px; }
+  .err { color: #ff8f8f; font-size: 11px; }
+</style>
+</head>
+<body>
+<h1>GROVE PACK PREVIEW</h1>
+<p class="hint">Drop animal pack JSON files here (or click to choose). Animates every state × variants before you install. Approved packs go to ~/.grove/animals/&lt;name&gt;.json</p>
+<div id="drop">DROP PACK JSON HERE / CLICK TO CHOOSE</div>
+<input type="file" id="file" accept=".json,application/json" multiple hidden>
+<div id="out"></div>
+<script>
+"use strict";
+const STATES = [["idle", "IDLE"], ["working", "WORKING"], ["attention", "NEEDS YOU"], ["done", "DONE"]];
+const S = 6; // preview zoom
+let packs = [];
+
+function drawFrame(ctx, grid, palette, cx, cy, scale) {
+  const rows = grid.length, gw = Math.max(...grid.map(r => r.length));
+  const ox = Math.round(cx - gw * scale / 2), oy = Math.round(cy - rows * scale / 2);
+  for (let r = 0; r < rows; r++) {
+    const line = grid[r];
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (ch === "." || ch === " ") continue;
+      const col = palette[ch];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+    }
+  }
+}
+
+function validate(p) {
+  const errs = [];
+  if (!p || typeof p !== "object") return ["not an object"];
+  if (!p.name) errs.push("missing name");
+  if (!p.palette) errs.push("missing palette");
+  const known = new Set(Object.keys(p.palette || {}));
+  for (const [st] of STATES) {
+    const fr = (p.frames || {})[st];
+    if (!fr || !fr.length) { errs.push("missing state " + st); continue; }
+    fr.forEach((g, fi) => {
+      if (!Array.isArray(g) || !g.length) { errs.push(st + "[" + fi + "] not a frame"); return; }
+      g.forEach((row, ri) => {
+        if (typeof row !== "string") { errs.push(st + "[" + fi + "] row " + ri + " not string"); return; }
+        for (const ch of row) if (ch !== "." && !known.has(ch)) errs.push(st + "[" + fi + "] unknown char '" + ch + "'");
+      });
+    });
+  }
+  for (const [role, chars] of Object.entries(p.roles || {})) {
+    for (const ch of chars) if (!known.has(ch)) errs.push("role " + role + " char '" + ch + "' not in palette");
+  }
+  return [...new Set(errs)];
+}
+
+function addPack(p, errs) {
+  const card = document.createElement("div");
+  card.className = "pack";
+  const h2 = document.createElement("h2");
+  h2.textContent = p.name + " — " + (p.label || p.name);
+  card.appendChild(h2);
+  if (errs.length) {
+    const e = document.createElement("div");
+    e.className = "err";
+    e.textContent = "INVALID: " + errs.slice(0, 6).join("; ");
+    card.appendChild(e);
+    document.getElementById("out").appendChild(card);
+    return;
+  }
+  // controls
+  const sel = document.createElement("select");
+  const vnames = ["default", ...Object.keys(p.variants || {}).filter(n => n !== "default")];
+  for (const n of vnames) { const o = document.createElement("option"); o.value = n; o.textContent = "variant: " + n; sel.appendChild(o); }
+  card.appendChild(sel);
+  const row = document.createElement("div");
+  row.className = "row";
+  row.style.marginTop = "10px";
+  card.appendChild(row);
+  const canvases = [];
+  const maxW = Math.max(...Object.values(p.frames).flat().flatMap(g => g.map(r => r.length)));
+  const maxH = Math.max(...Object.values(p.frames).flat().map(g => g.length));
+  const zoom = Math.max(1, Math.min(8, Math.floor(150 / Math.max(maxW, maxH))));
+  const cw = Math.max(150, maxW * zoom + 16), ch = Math.max(150, maxH * zoom + 16);
+  for (const [st, label] of STATES) {
+    const wrap = document.createElement("div");
+    wrap.className = "state";
+    const cv = document.createElement("canvas");
+    cv.width = cw; cv.height = ch;
+    cv.style.width = cw + "px"; cv.style.height = ch + "px";
+    wrap.appendChild(cv);
+    const sp = document.createElement("span");
+    sp.textContent = label;
+    wrap.appendChild(sp);
+    row.appendChild(wrap);
+    canvases.push({ cv, st, zoom });
+  }
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  meta.textContent = `grid ${maxW}x${maxH} · scale ${p.scale || 3} · frameMs ${p.frameMs || 220} · roles: ${Object.keys(p.roles || {}).join(", ") || "none"} · variants: ${vnames.join(", ")}`;
+  card.appendChild(meta);
+  document.getElementById("out").appendChild(card);
+  packs.push({ p, sel, canvases });
+
+  const s0 = performance.now();
+  function tick(ts) {
+    requestAnimationFrame(tick);
+    const t = Math.max(0, ts - s0) / 1000;
+    const palette = Object.assign({}, p.palette);
+    const v = (p.variants || {})[sel.value];
+    if (v) Object.assign(palette, v);
+    for (const { cv, st, zoom } of canvases) {
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      // checker bg
+      for (let y = 0; y < cv.height; y += 12) for (let x = 0; x < cv.width; x += 12) {
+        ctx.fillStyle = ((x + y) / 12) % 2 ? "#111430" : "#0c0f24";
+        ctx.fillRect(x, y, 12, 12);
+      }
+      const fr = p.frames[st] || p.frames.idle;
+      const n = fr.length;
+      const i = ((Math.floor((t * 1000) / (p.frameMs || 220)) % n) + n) % n;
+      drawFrame(ctx, fr[i], palette, cv.width / 2, cv.height / 2, zoom);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+function handleFiles(files) {
+  for (const f of files) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const p = JSON.parse(rd.result);
+        addPack(p, validate(p));
+      } catch (e) {
+        const d = document.createElement("div");
+        d.className = "err";
+        d.textContent = f.name + ": invalid JSON — " + e.message;
+        document.getElementById("out").appendChild(d);
+      }
+    };
+    rd.readAsText(f);
+  }
+}
+
+const drop = document.getElementById("drop");
+drop.onclick = () => document.getElementById("file").click();
+document.getElementById("file").onchange = e => handleFiles(e.target.files);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("hover"); };
+drop.ondragleave = () => drop.classList.remove("hover");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("hover"); handleFiles(e.dataTransfer.files); };
+window.addEventListener("dragover", e => e.preventDefault());
+window.addEventListener("drop", e => e.preventDefault());
+</script>
+</body>
+</html>

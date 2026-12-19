@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""grove-spritecook — call SpriteCook API using SPRITECOOK_API_KEY from .env / environment.
+
+Never prints the key. Saves generated sprites + animations under generated/<name>/.
+
+Usage:
+  grove-spritecook credits
+  grove-spritecook models
+  grove-spritecook gen --name cat --prompt "cute full-body orange tabby cat sitting, side view" \
+      [--size 64] [--frames 8] [--states idle,working,attention,done] [--no-animate]
+
+Each state is animated with /v1/api/animate-sync and saved as <state>.png (spritesheet).
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def load_env():
+    env = {}
+    p = REPO / ".env"
+    if p.exists():
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            env[k.strip()] = v.strip().strip('"').strip("'")
+    for k in ("SPRITECOOK_API_KEY", "SPRITECOOK_BASE_URL", "SPRITECOOK_ANIM_MODEL", "SPRITECOOK_IMAGE_MODEL"):
+        if os.environ.get(k):
+            env[k] = os.environ[k]
+    return env
+
+
+def api(env, method, path, body=None, timeout=150):
+    key = env.get("SPRITECOOK_API_KEY", "")
+    if not key:
+        fail("SPRITECOOK_API_KEY missing. Paste it in .env (get one at https://app.spritecook.ai/api-keys).")
+    base = env.get("SPRITECOOK_BASE_URL", "https://api.spritecook.ai").rstrip("/")
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + path, data=data, method=method)
+    req.add_header("Authorization", "Bearer " + key)
+    req.add_header("Content-Type", "application/json")
+    req.add_header("Accept", "application/json")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        txt = e.read().decode(errors="replace")
+        try:
+            detail = json.loads(txt).get("detail", txt)
+        except Exception:
+            detail = txt
+        fail(f"API {e.code} on {path}: {str(detail)[:500]}")
+    except urllib.error.URLError as e:
+        fail(f"Network error on {path}: {e.reason}")
+
+
+def fail(msg):
+    print("error:", msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def download(url, dest):
+    if not url:
+        return False
+    req = urllib.request.Request(url)
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            dest.write_bytes(r.read())
+        return True
+    except Exception as e:
+        print(f"  warn: download failed {dest.name}: {e}", file=sys.stderr)
+        return False
+
+
+def arg(name, default=""):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+
+STATE_PROMPTS = {
+    "idle": "idle animation loop: sitting calmly, gentle breathing, sleepy blink, tail swish, side view",
+    "working": "busy happy loop: playing with a toy, lively rhythmic motion, side view",
+    "attention": "alert animation: looking up at viewer, wide eyes, waving paw, small hop, side view",
+    "done": "celebration: joyful jump with sparkles, happy face, side view",
+}
+
+
+def cmd_gen(env):
+    name = arg("--name")
+    prompt = arg("--prompt")
+    if not name or not prompt:
+        fail("gen needs --name and --prompt")
+    if not re.match(r"^[a-z0-9_-]+$", name):
+        fail("--name must be lowercase letters, digits, - or _")
+    size = int(arg("--size", "64"))
+    frames = int(arg("--frames", "8"))
+    if frames % 2:
+        frames += 1
+    frames = max(2, min(16, frames))
+    states = [s.strip() for s in arg("--states", "idle,working,attention,done").split(",") if s.strip()]
+    animate = "--no-animate" not in sys.argv
+    out = REPO / "generated" / name
+    out.mkdir(parents=True, exist_ok=True)
+
+    full_prompt = (
+        prompt.strip()
+        + ". Pixel art game sprite, single character centred, full body, side or three-quarter view, "
+        "clean dark outline, warm cozy palette, readable at small size, transparent background."
+    )
+    print(f"[{name}] generating {size}x{size} sprite ...")
+    gen_body = {
+        "prompt": full_prompt, "width": size, "height": size,
+        "pixel": True, "pixel_perfect": True, "bg_mode": "transparent",
+    }
+    img_model = arg("--image-model") or env.get("SPRITECOOK_IMAGE_MODEL") or "pixel-engine-image-v1"
+    if img_model and img_model != "default":
+        gen_body["model"] = img_model
+    gen = api(env, "POST", "/v1/api/generate-sync", gen_body)
+    (out / "generate.json").write_text(json.dumps(gen, indent=1))
+    assets = gen.get("assets") or []
+    if not assets:
+        fail("no assets in generate response: " + json.dumps(gen)[:400])
+    asset = assets[0]
+    aid = asset["id"]
+    print(f"  asset_id={aid} credits_used={gen.get('credits_used')} remaining={gen.get('credits_remaining')}")
+    src_png = out / "sprite.png"
+    for u in (asset.get("url"), asset.get("sprite_url")):
+        if u and download(u, src_png):
+            print(f"  saved {src_png.relative_to(REPO)}")
+            break
+
+    if not animate:
+        return
+    model = env.get("SPRITECOOK_ANIM_MODEL", "pixel-engine-v1.1")
+    manifest = {"name": name, "asset_id": aid, "sprite": "sprite.png", "states": {}}
+    for st in states:
+        sp = STATE_PROMPTS.get(st)
+        if not sp:
+            print(f"  skip unknown state {st}")
+            continue
+        print(f"[{name}] animating {st} ({frames} frames, {model}) ...")
+        for attempt in range(2):
+            try:
+                res = api(env, "POST", "/v1/api/animate-sync", {
+                    "asset_id": aid,
+                    "prompt": sp,
+                    "pixel": True,
+                    "model": model,
+                    "output_frames": frames,
+                    "output_format": "spritesheet",
+                    "removebg": "Basic",
+                })
+                break
+            except SystemExit:
+                if attempt:
+                    raise
+                time.sleep(1.5)
+        (out / f"{st}.json").write_text(json.dumps(res, indent=1))
+        o = res.get("output") or {}
+        url = o.get("spritesheet_url") or o.get("url")
+        if not url and res.get("assets"):
+            a = res["assets"][0]
+            url = a.get("spritesheet_url") or a.get("url")
+        dest = out / f"{st}.png"
+        ok = download(url, dest) if url else False
+        manifest["states"][st] = {
+            "asset_id": o.get("asset_id") or aid,
+            "file": f"{st}.png" if ok else None,
+            "url": url,
+            "metadata": o.get("metadata"),
+            "credits_used": res.get("credits_used"),
+            "credits_remaining": res.get("credits_remaining"),
+        }
+        print(f"  {st}: {'saved ' + str(dest.relative_to(REPO)) if ok else 'no file url'} credits_used={res.get('credits_used')} remaining={res.get('credits_remaining')}")
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1))
+    print(f"done. Files in {out.relative_to(REPO)}")
+
+
+def cmd_animate(env):
+    name = arg("--name")
+    if not name:
+        fail("animate needs --name (a folder under generated/)")
+    out = REPO / "generated" / name
+    if not out.exists():
+        fail(f"no folder {out}")
+    aid = arg("--asset-id")
+    if not aid:
+        g = out / "generate.json"
+        if g.exists():
+            data = json.loads(g.read_text())
+            if data.get("assets"):
+                aid = data["assets"][0]["id"]
+    if not aid:
+        fail("no --asset-id and generated/%s/generate.json has no asset id" % name)
+    frames = int(arg("--frames", "8"))
+    if frames % 2:
+        frames += 1
+    frames = max(2, min(16, frames))
+    states = [s.strip() for s in arg("--states", "idle").split(",") if s.strip()]
+    model = arg("--anim-model") or env.get("SPRITECOOK_ANIM_MODEL", "pixel-engine-v1.1")
+    mpath = out / "manifest.json"
+    manifest = json.loads(mpath.read_text()) if mpath.exists() else {"name": name, "asset_id": aid, "sprite": "sprite.png", "states": {}}
+    manifest["asset_id"] = aid
+    for st in states:
+        sp = STATE_PROMPTS.get(st)
+        if not sp:
+            print(f"skip unknown state {st}")
+            continue
+        print(f"[{name}] animating {st} ({frames} frames, {model}) ...")
+        res = api(env, "POST", "/v1/api/animate-sync", {
+            "asset_id": aid, "prompt": sp, "pixel": True, "model": model,
+            "output_frames": frames, "output_format": "spritesheet", "removebg": "Basic",
+            "use_random_seed": True,
+        })
+        (out / f"{st}.json").write_text(json.dumps(res, indent=1))
+        o = res.get("output") or {}
+        url = o.get("spritesheet_url") or o.get("url")
+        if not url and res.get("assets"):
+            a = res["assets"][0]
+            url = a.get("spritesheet_url") or a.get("url")
+        dest = out / f"{st}.png"
+        ok = download(url, dest) if url else False
+        manifest["states"][st] = {
+            "asset_id": o.get("asset_id") or aid,
+            "file": f"{st}.png" if ok else None,
+            "url": url,
+            "metadata": o.get("metadata"),
+            "metadata_asset": {k: v for k, v in (res.get("assets") or [{}])[0].items() if k in ("width", "height", "spritesheet_url", "url")},
+            "credits_used": res.get("credits_used"),
+            "credits_remaining": res.get("credits_remaining"),
+        }
+        print(f"  {st}: {'saved ' + str(dest.relative_to(REPO)) if ok else 'no file url'} credits_used={res.get('credits_used')} remaining={res.get('credits_remaining')}")
+    mpath.write_text(json.dumps(manifest, indent=1))
+
+
+def main():
+    env = load_env()
+    if len(sys.argv) < 2:
+        print(__doc__)
+        return
+    c = sys.argv[1]
+    if c == "credits":
+        r = api(env, "GET", "/v1/api/credits")
+        print(json.dumps(r, indent=1))
+    elif c == "models":
+        r = api(env, "GET", "/v1/api/models")
+        print(json.dumps(r, indent=1))
+    elif c == "gen":
+        cmd_gen(env)
+    elif c == "animate":
+        cmd_animate(env)
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main()

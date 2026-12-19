@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""grove-status — write a terminal/Claude worker state file for Grove.
+
+State dir: ~/.grove/workers/<id>.json  (override with GROVE_HOME)
+No terminal output is stored — only metadata: project name, command/title (truncated), state.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(os.environ.get("GROVE_HOME", Path.home() / ".grove"))
+WORKERS = ROOT / "workers"
+NOTIFY_DONE_MS = 5000  # shell commands shorter than this finish without a notification
+
+
+def now_ms():
+    return int(time.time() * 1000)
+
+
+def clean_tty(v):
+    if not v:
+        return ""
+    v = v.strip().replace("/dev/", "")
+    if not v or v in ("?", "??", "-", "not a tty"):
+        return ""
+    return v
+
+
+def tty_from_ps():
+    """Walk parent processes until one has a controlling tty."""
+    pid = os.getppid()
+    for _ in range(12):
+        try:
+            out = subprocess.check_output(
+                ["ps", "-o", "ppid=,tty=", "-p", str(pid)], text=True, stderr=subprocess.DEVNULL
+            ).strip()
+        except Exception:
+            break
+        if not out:
+            break
+        parts = out.split(None, 1)
+        if len(parts) != 2:
+            break
+        ppid, tty = parts[0].strip(), clean_tty(parts[1])
+        if tty:
+            return tty
+        try:
+            pid = int(ppid)
+        except ValueError:
+            break
+        if pid <= 1:
+            break
+    return ""
+
+
+def app_from_env():
+    tp = os.environ.get("TERM_PROGRAM", "")
+    if tp == "Apple_Terminal":
+        return "terminal"
+    if tp in ("iTerm.app", "WezTerm", "ghostty"):
+        return {"WezTerm": "iterm", "ghostty": "ghostty"}.get(tp, "iterm")
+    if tp == "vscode":
+        return "vscode"
+    if os.environ.get("ITERM_SESSION_ID"):
+        return "iterm"
+    return ""
+
+
+def path_for(wid):
+    return WORKERS / (wid + ".json")
+
+
+def load(wid):
+    try:
+        return json.loads(path_for(wid).read_text())
+    except Exception:
+        return None
+
+
+def save(w, merge=False):
+    WORKERS.mkdir(parents=True, exist_ok=True)
+    if merge:
+        old = load(w["id"]) or {}
+        old.update(w)
+        w = old
+    tmp = path_for(w["id"]).with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(w))
+    os.replace(tmp, path_for(w["id"]))
+
+
+def drop(wid):
+    try:
+        path_for(wid).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def clip(s, n=72):
+    s = " ".join((s or "").split())
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def arg(name, default=""):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        if i + 1 < len(sys.argv):
+            return sys.argv[i + 1]
+    return default
+
+
+def project_name(cwd):
+    cwd = (cwd or os.getcwd()).rstrip("/")
+    return os.path.basename(cwd) or cwd or "home"
+
+
+def base_worker(wid, kind, cwd):
+    old = load(wid) or {}
+    t = now_ms()
+    return {
+        "id": wid,
+        "kind": kind,
+        "state": old.get("state", "idle"),
+        "project": project_name(cwd),
+        "title": old.get("title", ""),
+        "cwd": cwd or os.getcwd(),
+        "tty": "/dev/" + wid if wid.startswith("ttys") else (old.get("tty") or ""),
+        "app": app_from_env() or old.get("app", ""),
+        "since": old.get("since", t),
+        "started": old.get("started", t),
+        "exited": old.get("exited"),
+        "pid": old.get("pid", os.getppid()),
+    }
+
+
+def cmd_shell():
+    action = sys.argv[2] if len(sys.argv) > 2 else ""
+    wid = clean_tty(arg("--tty") or os.environ.get("GROVE_TTY", "")) or clean_tty(sys.stdin.isatty() and "" or "")
+    if not wid:
+        wid = tty_from_ps() or "unknown-shell"
+    cwd = arg("--cwd") or os.getcwd()
+    if action == "start":
+        w = base_worker(wid, "shell", cwd)
+        t = now_ms()
+        w.update(state="working", title=clip(arg("--cmd", "command")), started=t, since=t, exited=None,
+                 pid=os.getppid())
+        save(w)
+    elif action == "end":
+        try:
+            code = int(arg("--code", "0"))
+        except ValueError:
+            code = 0
+        w = load(wid)
+        if w and w.get("kind") == "shell" and w.get("state") == "working":
+            w["state"] = "done" if code == 0 else "attention"
+            w["exited"] = code
+            w["since"] = now_ms()
+            if code != 0:
+                w["title"] = clip((w.get("title") or "command") + f"  (exit {code})")
+            save(w)
+        elif w is None:
+            w = base_worker(wid, "shell", cwd)
+            t = now_ms()
+            w.update(state="idle", title="", since=t, started=t, pid=os.getppid())
+            save(w)
+    elif action == "exit":
+        drop(wid)
+    else:
+        print("usage: grove-status shell start|end|exit", file=sys.stderr)
+        sys.exit(2)
+
+
+def cmd_hook():
+    event = sys.argv[2] if len(sys.argv) > 2 else ""
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        data = {}
+    cwd = data.get("cwd") or os.getcwd()
+    sid = data.get("session_id", "")
+    wid = clean_tty(os.environ.get("GROVE_TTY", "")) or tty_from_ps()
+    if not wid:
+        wid = "claude-" + (sid[:8] or "session")
+    if event == "SessionEnd":
+        drop(wid)
+        return
+    w = base_worker(wid, "claude", cwd)
+    w["kind"] = "claude"
+    w["session"] = sid
+    t = now_ms()
+    prev_state = w.get("state")
+    if event == "SessionStart":
+        w.update(state="idle", title="Claude Code", since=t)
+    elif event == "UserPromptSubmit":
+        w.update(state="working", title=clip(data.get("prompt") or "Claude Code"), started=t, since=t, exited=None)
+    elif event == "PreToolUse":
+        tool = data.get("tool_name") or "working"
+        w.update(state="working", title=clip("Claude · " + tool))
+        if prev_state != "working":
+            w["started"] = t
+            w["since"] = t
+    elif event == "PostToolUse":
+        tool = data.get("tool_name") or "working"
+        w.update(state="working", title=clip("Claude · " + tool))
+    elif event == "PermissionRequest":
+        tool = data.get("tool_name") or "tool"
+        w.update(state="attention", title=clip("Claude needs permission for " + tool), since=t)
+    elif event == "Notification":
+        msg = data.get("message") or data.get("title") or "Claude needs you"
+        w.update(state="attention", title=clip(msg), since=t)
+    elif event == "Stop":
+        w.update(state="done", title="Claude finished", since=t)
+    else:
+        # unknown event: make sure worker exists as working
+        w.update(state="working", since=t)
+    save(w)
+
+
+def cmd_list():
+    WORKERS.mkdir(parents=True, exist_ok=True)
+    for f in sorted(WORKERS.glob("*.json")):
+        w = json.loads(f.read_text())
+        print(f"{w['id']:<14} {w['state']:<10} {w['kind']:<7} {w['project']:<18} {w['title']}")
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: grove-status shell|hook|list", file=sys.stderr)
+        sys.exit(2)
+    c = sys.argv[1]
+    if c == "shell":
+        cmd_shell()
+    elif c == "hook":
+        cmd_hook()
+    elif c == "list":
+        cmd_list()
+    else:
+        print("unknown command", file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    main()

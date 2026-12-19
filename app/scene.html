@@ -1,0 +1,2013 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=400">
+<title>Pixel Grove</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #0f1330;
+    width: 400px;
+    overflow-x: hidden;
+    -webkit-user-select: none; user-select: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  body::-webkit-scrollbar { width: 6px; }
+  body::-webkit-scrollbar-thumb { background: #3c3a63; border-radius: 3px; }
+  body::-webkit-scrollbar-track { background: transparent; }
+  #wrap { position: relative; width: 400px; }
+  canvas { display: block; width: 400px; image-rendering: pixelated; }
+  .hud {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 8;
+    padding: 8px 0 10px;
+    pointer-events: none;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center;
+    background: linear-gradient(180deg, rgba(10, 12, 30, 0.92) 0%, rgba(10, 12, 30, 0.72) 65%, rgba(10, 12, 30, 0) 100%);
+  }
+  .title {
+    width: 100%; text-align: center;
+    font-size: 15px; font-weight: 800; letter-spacing: 3px;
+    color: #ffe9c9;
+    text-shadow: 2px 2px 0 #2a1c3f, 0 0 12px rgba(255, 233, 201, 0.25);
+  }
+  .sub {
+    display: none;
+    width: 100%; text-align: center;
+    margin-top: 3px;
+    font-size: 8px; letter-spacing: 2px;
+    color: #c9b6e4;
+    text-shadow: 1px 1px 0 #1c1430;
+  }
+  .quit {
+    position: fixed; top: 8px; right: 10px; z-index: 9;
+    font: 700 8px ui-monospace, Menlo, monospace;
+    letter-spacing: 1.5px;
+    color: #d9c6ee;
+    background: rgba(20, 22, 43, 0.7);
+    border: 2px solid #3d3766;
+    border-radius: 0;
+    padding: 4px 6px;
+    cursor: pointer;
+  }
+  .quit:hover { color: #fff; border-color: #7c6fbd; }
+  .theme-btn {
+    position: fixed; top: 8px; left: 10px; z-index: 9;
+    font: 700 8px ui-monospace, Menlo, monospace;
+    letter-spacing: 1.5px;
+    color: #d9c6ee;
+    background: rgba(20, 22, 43, 0.7);
+    border: 2px solid #3d3766;
+    border-radius: 0;
+    padding: 4px 6px;
+    cursor: pointer;
+  }
+  .theme-btn:hover { color: #fff; border-color: #7c6fbd; }
+  .edit {
+    position: fixed; top: 8px; right: 56px; z-index: 9;
+    font: 700 7px ui-monospace, Menlo, monospace;
+    letter-spacing: 1px;
+    color: #d9c6ee;
+    background: rgba(20, 22, 43, 0.7);
+    border: 2px solid #3d3766;
+    border-radius: 0;
+    padding: 4px 6px;
+    cursor: pointer;
+  }
+  .edit:hover { color: #fff; border-color: #7c6fbd; }
+  #panel {
+    position: absolute; inset: 0;
+    background: rgba(12, 14, 34, 0.97);
+    z-index: 10;
+    padding: 14px 16px 20px;
+    overflow-y: auto;
+    display: none;
+  }
+  #panel.open { display: block; }
+  .p-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ffe9c9; }
+  .p-head button, .p-reset {
+    font: 700 8px ui-monospace, Menlo, monospace; letter-spacing: 1.5px;
+    color: #d9c6ee; background: rgba(20, 22, 43, 0.8); border: 2px solid #3d3766; padding: 4px 6px; cursor: pointer;
+  }
+  .p-row { margin-bottom: 12px; }
+  .p-label { font-size: 8px; letter-spacing: 1.5px; color: #9b90c4; margin-bottom: 4px; }
+  .p-select {
+    width: 100%; background: #0f1330; color: #ffe9c9; border: 2px solid #3d3766;
+    font: 600 11px ui-monospace, Menlo, monospace; padding: 5px 6px;
+  }
+  .swatches { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .sw { width: 22px; height: 22px; border: 2px solid #3d3766; padding: 0; cursor: pointer; border-radius: 0; }
+  .sw.on { border-color: #ffe9c9; box-shadow: 0 0 0 1px #ffe9c9; }
+  .sw.off { opacity: 0.18; cursor: not-allowed; filter: grayscale(0.7); }
+  .p-note { font-size: 8px; color: #77719e; margin-top: 10px; line-height: 1.6; }
+
+  #setup {
+    position: absolute; inset: 0;
+    background: rgba(12, 14, 34, 0.96);
+    z-index: 20; padding: 14px 16px 24px; overflow-y: auto; display: none;
+  }
+  #setup.open { display: block; }
+  .s-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12px; font-weight: 800; letter-spacing: 2px; color: #ffe9c9; }
+  .s-head button { font: 700 8px ui-monospace, Menlo, monospace; letter-spacing: 1.5px; color: #d9c6ee; background: rgba(20, 22, 43, 0.8); border: 2px solid #3d3766; padding: 4px 6px; cursor: pointer; }
+  .s-steps { font-size: 8px; letter-spacing: 1.5px; color: #9b90c4; margin-bottom: 12px; }
+  .s-section { margin-bottom: 14px; }
+  .s-themes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .s-theme { position: relative; height: 76px; border: 2px solid #3d3766; cursor: pointer; overflow: hidden; }
+  .s-theme img { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  .s-theme span { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(12, 14, 34, 0.82); font-size: 7px; letter-spacing: 1px; text-align: center; padding: 2px 0; color: #ffe9c9; }
+  .s-theme.on { border-color: #ffe9c9; box-shadow: 0 0 0 1px #ffe9c9; }
+  .s-worker { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .s-worker .w-name { width: 104px; font-size: 9px; color: #e9dff7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s-worker select { flex: 1; margin-bottom: 0; }
+  .s-preview-row { display: flex; gap: 10px; margin-bottom: 8px; }
+  #sPreview, #pPreview { background: #0c0f24; border: 2px solid #2c2a52; image-rendering: pixelated; flex: none; width: 120px; height: 120px; }
+  .s-done { width: 100%; font: 800 11px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: #14162b; background: #ffe9c9; border: 2px solid #ffe9c9; padding: 8px; cursor: pointer; margin-top: 6px; }
+  .s-done:hover { background: #fff; }
+
+  .tip {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    bottom: 54px;
+    max-width: 360px;
+    padding: 4px 10px;
+    font-size: 9px; letter-spacing: 0.5px;
+    color: #ffe9c9;
+    background: rgba(15, 19, 48, 0.9);
+    border: 2px solid #3d3766;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; transition: opacity 0.15s;
+    pointer-events: none;
+  }
+  .tip.show { opacity: 1; }
+  #legend {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 50px; z-index: 6;
+    background: rgba(12, 14, 34, 0.94);
+    border-top: 2px solid #2d2a52;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; pointer-events: none;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .legend-row { display: flex; gap: 14px; align-items: center; font-size: 9px; font-weight: 600; color: #e9dff7; }
+  .legend-row span.item { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-row i { display: inline-block; width: 9px; height: 9px; }
+  .legend-hint { font-size: 7px; letter-spacing: 1.5px; color: #9b90c4; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <div class="title" id="title">PIXEL GROVE</div>
+    <div class="sub" id="sub">YOUR TERMINALS, AT A GLANCE</div>
+  </div>
+  <button class="quit" id="quit">QUIT</button>
+  <button class="theme-btn" id="themeBtn">THEME</button>
+  <button class="edit" id="editBtn">SETTINGS</button>
+  <div id="panel">
+    <div class="p-head"><span id="pTitle">CUSTOMISE</span><button id="pClose">DONE</button></div>
+    <div class="p-row" id="pWorkerRow"><div class="p-label">TERMINAL — CHANGE ITS ANIMAL & COLOURS</div><select id="pWorker" class="p-select"></select></div>
+    <div class="s-preview-row">
+      <canvas id="pPreview" width="120" height="120"></canvas>
+      <div style="flex:1">
+        <div class="p-row"><div class="p-label">ANIMAL</div><select id="pAnimal" class="p-select"></select></div>
+        <div class="p-row" id="pVariantRow"><div class="p-label">VARIANT / PATTERN</div><select id="pVariant" class="p-select"></select></div>
+      </div>
+    </div>
+    <div id="pRoles" style="display:none"></div>
+    <div class="p-row" style="display:none"><button class="p-reset" id="pReset">RESET THIS ANIMAL</button></div>
+    <div class="p-note">Changes apply to every worker using that animal.<br>Saved to ~/.grove/config.json</div>
+  </div>
+  <div id="setup">
+    <div class="s-head"><span>WELCOME TO PIXEL GROVE</span><button id="sSkip">SKIP</button></div>
+    <div class="s-steps">1 BACKGROUND · 2 CREATURES · 3 CUSTOMISE</div>
+    <div class="s-section"><div class="p-label">1 · CHOOSE A BACKGROUND</div><div id="sThemes" class="s-themes"></div></div>
+    <div class="s-section" style="display:none"><div class="p-label">CHOOSE UP TO 3 FAVOURITE ANIMALS PER TERMINAL — TOP 1 IS SHOWN</div>
+      <div class="p-note" style="margin:0 0 6px">auto = one of your top 3 favourites for this terminal. Leave empty and the app picks a creature from this background's habitat (ocean → sea creatures, cozy → pets, garden → farm & meadow, space → robots & sky creatures).</div>
+      <div id="sWorkers"></div></div>
+    <div class="s-section" id="sFavSection">
+      <div class="p-label">2 · YOUR TOP 3 FAVOURITE ANIMALS (top 1 is the default shown on terminals)</div>
+      <div id="sFavs" style="display:flex;gap:6px"></div>
+      <div class="p-note" style="margin-top:6px">Per terminal: click the pencil on a worker tile to pick that terminal's animal.</div>
+    </div>
+    <div class="s-section" style="display:none"><div class="p-label">3 · SAVE A LOOK FOR AN ANIMAL (applies everywhere that animal appears)</div>
+      <div class="s-preview-row">
+        <canvas id="sPreview" width="120" height="120"></canvas>
+        <div style="flex:1">
+          <div class="p-row"><div class="p-label">ANIMAL</div><select id="sAnimal" class="p-select"></select></div>
+          <div class="p-note" id="sLookNote" style="margin:-6px 0 8px"></div>
+          <div class="p-row" id="sVariantRow"><div class="p-label">VARIANT / PATTERN</div><select id="sVariant" class="p-select"></select></div>
+        </div>
+      </div>
+      <div id="sRoles"></div>
+    </div>
+    <button id="sDone" class="s-done">START GROVE →</button>
+    <div class="p-note">Saved to ~/.grove/config.json — change any time with EDIT or the THEME button.</div>
+  </div>
+  <div id="legend">
+    <div id="legendRow" class="legend-row"></div>
+    <div class="legend-hint">CLICK A WORKER TO JUMP TO ITS TERMINAL</div>
+  </div>
+  <div class="tip" id="tip"></div>
+</div>
+<script>
+"use strict";
+
+// ---------- themes ----------
+const THEMES = {
+  garden: {
+    label: "GARDEN", decor: "garden",
+    sky: ["#0c1029", "#111638", "#171c44", "#1f2250", "#2a275c", "#382c68", "#4a3374", "#603b7c", "#7a4682"],
+    hillFar: "#1b3447", hillNear: "#183f45", hillFront: "#1c4a44",
+    ground: "#2f5d46", groundLight: "#3c7254", groundDark: "#244a3a", groundDeep: "#1d3d31",
+    plotEdge: "#3a2a26", plotTop: "#8a6047", plot: "#6d4a36", plotDark: "#5d3f2e", plotLight: "#7b553e",
+    plate: "rgba(18, 20, 44, 0.86)", plateBorder: "#3d3766", plateText: "#ffe9c9", chipText: "#cdc3e6", muted: "#8f86b8",
+    working: "#7fe08a", attention: "#ffd95a", done: "#8ff0c4", idle: "#9d9bc4",
+    footerText: "#9b90c4", footerActive: "#e9dff7",
+    particle: ["#c99a6e", "#a8734f", "#e0b98d", "#8a6047"],
+    wildflowers: ["#f0a8c4", "#ffe08a", "#b9a8ff", "#ffffff"],
+    bubbleFill: "#fff6e4", titleColor: "#ffe9c9", subColor: "#c9b6e4", subShadow: "#1c1430",
+    defaultAnimal: "critter"
+  },
+  ocean: {
+    label: "OCEAN", decor: "ocean",
+    sky: ["#041a2a", "#062534", "#083244", "#0a4054", "#0d4f63", "#106073", "#147383", "#1a8894", "#22a0a5"],
+    hillFar: "#09303f", hillNear: "#0c3d4b", hillFront: "#0f4c55",
+    ground: "#c9a56e", groundLight: "#dcbc88", groundDark: "#b08c58", groundDeep: "#8f7044",
+    plotEdge: "#8d6c44", plotTop: "#edd3a0", plot: "#d8b982", plotDark: "#c3a26d", plotLight: "#efe0b8",
+    plate: "rgba(6, 32, 44, 0.88)", plateBorder: "#2b6d7c", plateText: "#ffe9c9", chipText: "#cfe9ee", muted: "#7fb2bd",
+    working: "#7fe08a", attention: "#ffd95a", done: "#8ff0c4", idle: "#9dc4d6",
+    footerText: "#73552f", footerActive: "#3d2a18",
+    particle: ["#bfe9ff", "#8fd9f0", "#ffffff", "#6fcbe0"],
+    wildflowers: ["#ff9fc4", "#ffe08a", "#7fe0d6", "#ffffff"],
+    bubbleFill: "#f2fbff", titleColor: "#f0fbff", subColor: "#a9dcea", subShadow: "#062534",
+    defaultAnimal: "mermaid"
+  },
+  cozy: {
+    label: "COZY", decor: "cozy",
+    sky: ["#241726", "#2e1c2e", "#3a2334", "#482b3b", "#5a3642", "#6d4148", "#804d4e", "#935b55", "#a56a5c"],
+    hillFar: "#3c2630", hillNear: "#4a2f38", hillFront: "#573842",
+    ground: "#8a5a3c", groundLight: "#a06d49", groundDark: "#74492f", groundDeep: "#5e3a25",
+    plotEdge: "#5a3a2a", plotTop: "#e8b86d", plot: "#c9975a", plotDark: "#b07f48", plotLight: "#dcae72",
+    plate: "rgba(36, 22, 34, 0.88)", plateBorder: "#7a4b52", plateText: "#ffe9c9", chipText: "#f0d6c2", muted: "#b58f84",
+    working: "#7fe08a", attention: "#ffd95a", done: "#8ff0c4", idle: "#d0b3c4",
+    footerText: "#f6e3cf", footerActive: "#ffffff",
+    particle: ["#ffe066", "#ffb37a", "#fff3d0", "#ff9fc4"],
+    wildflowers: ["#ffd6a5", "#ffb4a2", "#ff8fa3", "#fff3d0"],
+    bubbleFill: "#fff6e4", titleColor: "#ffe9c9", subColor: "#e9c6b8", subShadow: "#241726",
+    defaultAnimal: "cat"
+  },
+  wild: {
+    label: "MEADOW", decor: "garden",
+    sky: ["#1d2b53", "#2a3b6b", "#3f5687", "#5c74a0", "#8291b5", "#b39daa", "#d8ae9a", "#efc08f", "#f8dca8"],
+    hillFar: "#3f6b57", hillNear: "#2f5a48", hillFront: "#28503f",
+    ground: "#4f9a5a", groundLight: "#68b56c", groundDark: "#3f854d", groundDeep: "#2f6e40",
+    plotEdge: "#3c5a30", plotTop: "#7cbf6a", plot: "#5da557", plotDark: "#4c8f4b", plotLight: "#8fd47c",
+    plate: "rgba(24, 34, 54, 0.86)", plateBorder: "#3d5a78", plateText: "#fff4d6", chipText: "#e3ecd9", muted: "#9fb3a8",
+    working: "#a8f08a", attention: "#ffd95a", done: "#8ff0c4", idle: "#b7c9c4",
+    footerText: "#1f3a2e", footerActive: "#ffffff",
+    particle: ["#fff3b0", "#a8f08a", "#ffffff", "#ffd95a"],
+    wildflowers: ["#ffffff", "#ffe08a", "#ffb4a2", "#c9a6ff"],
+    bubbleFill: "#fff6e4", titleColor: "#fff4d6", subColor: "#d6e4cf", subShadow: "#1d2b53",
+    defaultAnimal: "puff"
+  },
+  space: {
+    label: "SPACE", decor: "space",
+    sky: ["#070617", "#0c0a24", "#120f33", "#191543", "#221b54", "#2c2165", "#382a76", "#463385", "#564094"],
+    hillFar: "#1a1640", hillNear: "#231d52", hillFront: "#2c2563",
+    ground: "#38325f", groundLight: "#4a4382", groundDark: "#2c2750", groundDeep: "#221e40",
+    plotEdge: "#171430", plotTop: "#514680", plot: "#3a3264", plotDark: "#2e2852", plotLight: "#463c74",
+    plate: "rgba(12, 10, 34, 0.88)", plateBorder: "#4f438c", plateText: "#f0e8ff", chipText: "#d2c8f2", muted: "#9c90cc",
+    working: "#8ff0a8", attention: "#ffd95a", done: "#9af5d6", idle: "#b0a9dc",
+    footerText: "#9c90cc", footerActive: "#e9dff7",
+    particle: ["#fff3b0", "#c9a6ff", "#9af5d6", "#ffffff"],
+    wildflowers: ["#fff3b0", "#c9a6ff", "#9af5d6", "#ffffff"],
+    bubbleFill: "#f5f0ff", titleColor: "#f0e8ff", subColor: "#b9a8e8", subShadow: "#120f33",
+    defaultAnimal: "critter"
+  }
+};
+
+// ---------- built-in animal: critter ----------
+const CRITTER_COLORS = {
+  k: "#2a2136", o: "#ffe6c4", h: "#fff6e4", s: "#ecc298",
+  e: "#2a2136", w: "#ffffff", p: "#f59aa8", l: "#8ede79", d: "#3fa35b"
+};
+const CRITTER_ROWS = [
+  ".......ll.......",
+  ".....llllll.....",
+  "......dlll......",
+  "..kk...dd...kk..",
+  "..kpk..dd..kpk..",
+  "..kkkkkkkkkkkk..",
+  "..kohhhhhhhhok..",
+  "..khoeeooeeohk..",
+  "..khoweooweohk..",
+  "..khpoooooophk..",
+  "..khoooooooohk..",
+  ".khooooooooooook".slice(0, 16),
+  "..kssssssssssk..",
+  "....kkkkkkkk....",
+  "...ksss..sssk...",
+  "................"
+];
+const BUILTIN_CRITTER = {
+  name: "critter", label: "Sprout Critter", scale: 3, frameMs: 220, builtin: true,
+  palette: CRITTER_COLORS,
+  roles: { ears: ["l", "d"], body: ["o", "h", "s"], eyes: ["e", "w"], blush: ["p"] },
+  variants: {
+    default: { l: "#8ede79", d: "#3fa35b" },
+    pink: { l: "#ff9fc4", d: "#d05a8a" },
+    amber: { l: "#ffd06b", d: "#d68a2e" },
+    sky: { l: "#8fd3ff", d: "#4a86c9" },
+    violet: { l: "#c9a6ff", d: "#855ee0" }
+  },
+  frames: { idle: [CRITTER_ROWS], working: [CRITTER_ROWS], attention: [CRITTER_ROWS], done: [CRITTER_ROWS] },
+  leafVariants: null
+};
+
+// ---------- state ----------
+let workers = [];
+let nowMs = Date.now();
+let animals = [BUILTIN_CRITTER];
+let config = {};
+let theme = THEMES.garden;
+const BG_IMAGES = {};
+for (const k of Object.keys(THEMES)) {
+  const im = new Image();
+  im.onload = () => { BG_IMAGES[k] = im; };
+  im.src = "backgrounds/" + k + ".png";
+}
+let plotRects = [];
+let editRects = [];
+let editHover = null;
+let hovered = null;
+let flash = {};
+const tip = document.getElementById("tip");
+const sub = document.getElementById("sub");
+const titleEl = document.getElementById("title");
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+let W = 400, H = 560, DPR = 1;
+
+function resize(h) {
+  DPR = window.devicePixelRatio || 1;
+  H = h;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+}
+
+function hash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return Math.abs(h);
+}
+function rng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+function px(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+
+// ---------- backdrop ----------
+function drawHill(f1, f2, base, amp, color, phase) {
+  for (let x = 0; x < W; x += 2) {
+    const h = Math.sin(x * f1 + phase) * amp + Math.sin(x * f2 + phase * 2.3) * amp * 0.6;
+    const top = Math.round((base - Math.abs(h)) / 2) * 2;
+    px(x, top, 2, 102 - top, color);
+  }
+}
+
+function skyBands(t, sky, bottom) {
+  const bandH = 10;
+  for (let y = 0, i = 0; y < bottom; y += bandH, i++) {
+    const idx = Math.min(sky.length - 1, Math.floor((y / bottom) * sky.length));
+    px(0, y, W, bandH + 1, sky[idx]);
+  }
+}
+
+function drawStars(t, count, maxY, seed) {
+  const r = rng(seed);
+  for (let i = 0; i < count; i++) {
+    const sx = Math.floor(r() * 400 / 2) * 2;
+    const sy = Math.floor(r() * maxY / 2) * 2;
+    const ph = r() * 6.28;
+    const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * 1.3 + ph));
+    const big = i % 7 === 0;
+    ctx.globalAlpha = tw;
+    px(sx, sy, 2, 2, big ? "#fff3d0" : "#d9d2f5");
+    if (big) { px(sx - 2, sy, 2, 2, "#cfc4f0"); px(sx + 2, sy, 2, 2, "#cfc4f0"); px(sx, sy - 2, 2, 2, "#cfc4f0"); px(sx, sy + 2, 2, 2, "#cfc4f0"); }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawPixelMoon(mx, my, color) {
+  ctx.fillStyle = "rgba(255, 236, 190, 0.10)";
+  ctx.beginPath(); ctx.arc(mx, my, 20, 0, 6.29); ctx.fill();
+  for (let dy = -10; dy <= 10; dy += 2) {
+    for (let dx = -10; dx <= 10; dx += 2) {
+      if (dx * dx + dy * dy <= 100 && !((dx - 4) * (dx - 4) + (dy - 2) * (dy - 2) <= 64)) {
+        px(mx + dx, my + dy, 2, 2, color);
+      }
+    }
+  }
+}
+
+function drawGroundTexture(T, seed, fromY) {
+  fromY = fromY || 106;
+  const r2 = rng(seed);
+  for (let i = 0; i < (H * 1.2); i++) {
+    const gx = Math.floor(r2() * 200) * 2;
+    const gy = fromY + Math.floor(r2() * Math.max(1, (H - fromY)) / 2) * 2;
+    const kind = r2();
+    if (kind < 0.55) px(gx, gy, 2, 2, T.groundDark);
+    else if (kind < 0.85) px(gx, gy, 2, 2, T.groundLight);
+    else { px(gx, gy, 2, 2, T.groundDeep); px(gx + 2, gy, 2, 2, T.groundDeep); }
+  }
+  const r3 = rng(99 + seed);
+  for (let i = 0; i < 24; i++) {
+    const fx = Math.floor(r3() * 190) * 2;
+    const fy = (fromY + 2) + Math.floor(r3() * Math.max(1, (H - fromY - 14)) / 2) * 2;
+    px(fx, fy, 2, 2, T.wildflowers[i % T.wildflowers.length]);
+  }
+}
+
+function drawBackdrop(t) {
+  const T = theme;
+  const decor = T.decor;
+  const bg = T._key && BG_IMAGES[T._key];
+  if (bg) {
+    ctx.drawImage(bg, 0, 0, 400, 560);
+    if (H > 560) {
+      px(0, 560, W, H - 560, T.ground);
+      px(0, 560, W, 2, T.groundDark);
+      drawGroundTexture(T, 4242 + 7, 564);
+    }
+    return;
+  }
+  skyBands(t, T.sky, 100);
+
+  if (decor === "garden") {
+    drawStars(t, 44, 70, 1337);
+    drawPixelMoon(46, 30, "#ffe9b8");
+    drawHill(0.028, 0.011, 84, 12, T.hillFar, 0.4);
+    drawHill(0.045, 0.017, 92, 10, T.hillNear, 2.1);
+    drawHill(0.07, 0.023, 98, 7, T.hillFront, 4.0);
+  } else if (decor === "cozy") {
+    // wall: plank lines
+    for (let x = 0; x < W; x += 26) {
+      px(x, 0, 2, 100, "rgba(0,0,0,0.16)");
+      px(x + 2, 0, 2, 100, "rgba(255,255,255,0.045)");
+    }
+    // window with night sky (far right, clear of the title)
+    const wx = 314, wy = 7, ww = 52, wh = 40;
+    px(wx - 3, wy - 3, ww + 6, wh + 6, "#4a2d2a");
+    px(wx - 5, wy + wh + 3, ww + 10, 4, "#3a211f");
+    px(wx, wy, ww, wh, "#101a3a");
+    px(wx, wy + 13, ww, 2, "#1d2c57");
+    px(wx + 25, wy, 2, wh, "#4a2d2a");
+    const wr = rng(606);
+    for (let i = 0; i < 10; i++) {
+      const sx = wx + 3 + Math.floor(wr() * (ww - 6) / 2) * 2;
+      const sy = wy + 3 + Math.floor(wr() * (wh - 6) / 2) * 2;
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
+      px(sx, sy, 2, 2, "#ffe9b8");
+      ctx.globalAlpha = 1;
+    }
+    px(wx + 34, wy + 5, 8, 8, "#ffe9b8");
+    px(wx + 31, wy + 9, 8, 4, "#ffe9b8");
+    px(wx + 39, wy + 7, 4, 6, "#101a3a");
+    // curtains
+    px(wx - 7, wy - 5, 5, wh + 12, "#a5485a");
+    px(wx + ww + 2, wy - 5, 5, wh + 12, "#a5485a");
+    // warm lamp glow
+    const gl = ctx.createRadialGradient(80, 60, 4, 80, 60, 120);
+    gl.addColorStop(0, "rgba(255, 214, 140, 0.16)");
+    gl.addColorStop(1, "rgba(255, 214, 140, 0)");
+    ctx.fillStyle = gl;
+    ctx.fillRect(0, 0, W, 220);
+    drawHill(0.03, 0.012, 96, 5, T.hillNear, 1.1);
+  } else if (decor === "ocean") {
+    // light rays from the surface
+    for (let i = 0; i < 5; i++) {
+      const rx = 40 + i * 85;
+      ctx.globalAlpha = 0.07 + 0.03 * Math.sin(t * 0.8 + i);
+      ctx.beginPath();
+      ctx.moveTo(rx, 0); ctx.lineTo(rx + 26, 0); ctx.lineTo(rx + 70, 104); ctx.lineTo(rx - 20, 104);
+      ctx.closePath(); ctx.fillStyle = "#c8f4ff"; ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    drawHill(0.022, 0.05, 86, 13, T.hillFar, 0.8);   // distant reef
+    drawHill(0.04, 0.09, 94, 9, T.hillNear, 2.9);
+    drawHill(0.06, 0.12, 99, 6, T.hillFront, 5.1);
+  } else { // space
+    drawStars(t, 80, 92, 2024);
+    // ringed planet
+    const mx = 52, my = 30;
+    for (let dy = -12; dy <= 12; dy += 2) {
+      for (let dx = -18; dx <= 18; dx += 2) {
+        const d = (dx * dx) / 324 + (dy * dy) / 144;
+        if (d <= 1) px(mx + dx, my + dy, 2, 2, d > 0.72 ? "#b78ef0" : (dy < -2 ? "#e0c2ff" : "#9b74d6"));
+      }
+    }
+    ctx.globalAlpha = 0.8;
+    for (let dx = -26; dx <= 26; dx += 2) {
+      const dy = Math.round(Math.sin(dx * 0.12) * 3) - 1;
+      if (Math.abs(dx) > 14) px(mx + dx, my + dy + 6, 2, 2, "#ffd98a");
+    }
+    ctx.globalAlpha = 1;
+    drawHill(0.02, 0.05, 90, 8, T.hillFar, 1.2);
+    drawHill(0.05, 0.11, 96, 6, T.hillNear, 3.3);
+    drawHill(0.09, 0.15, 100, 4, T.hillFront, 4.9);
+  }
+
+  // ground
+  px(0, 100, W, H - 100, T.ground);
+  px(0, 100, W, 2, T.groundLight);
+  px(0, 102, W, 2, T.groundDark);
+  if (decor === "cozy") {
+    // floorboards
+    for (let y = 116; y < H; y += 18) px(0, y, W, 2, T.groundDark);
+    for (let row = 0; row < 40; row++) {
+      const y0 = 118 + row * 18;
+      if (y0 > H) break;
+      const off = (row % 2) * 34;
+      for (let x = off; x < W; x += 68) px(x, y0 - 16, 2, 16, "rgba(60, 35, 20, 0.35)");
+    }
+    drawGroundTexture(T, 7777);
+  } else {
+    drawGroundTexture(T, decor === "ocean" ? 5151 : decor === "space" ? 9001 : decor === "garden" && theme === THEMES.wild ? 2468 : 4242);
+  }
+
+  if (decor === "garden" || decor === "space") {
+    // fireflies / drifting motes
+    const fr = rng(777);
+    for (let i = 0; i < 12; i++) {
+      const bx = fr() * 400, by = 110 + fr() * Math.max(0, H - 140), ph = fr() * 6.28, sp = 0.5 + fr();
+      const fx = bx + Math.sin(t * sp + ph) * 18;
+      const fy = by + Math.cos(t * sp * 0.7 + ph) * 10;
+      const a = 0.25 + 0.55 * Math.abs(Math.sin(t * 1.7 + ph));
+      ctx.globalAlpha = a;
+      px(fx, fy, 2, 2, decor === "space" ? "#fff3b0" : "#ffe98a");
+      ctx.globalAlpha = a * 0.35;
+      px(fx - 2, fy, 6, 2, "#ffe98a");
+      px(fx, fy - 2, 2, 6, "#ffe98a");
+      ctx.globalAlpha = 1;
+    }
+  } else if (decor === "ocean") {
+    // rising bubbles
+    const br = rng(313);
+    for (let i = 0; i < 20; i++) {
+      const bx = br() * 400, speed = 14 + br() * 22, ph = br() * 60;
+      const by = (H + 20 - ((t * speed + ph) % (H + 40)));
+      const wob = Math.sin(t * 2 + ph) * 4;
+      ctx.globalAlpha = 0.35 + 0.25 * Math.abs(Math.sin(t * 0.9 + i));
+      px(bx + wob, by, 4, 4, "#bfe9ff");
+      px(bx + wob + 1, by + 1, 2, 2, "#ffffff");
+      px(bx + wob + 4, by + 1, 2, 2, "#bfe9ff");
+      px(bx + wob + 2, by - 2, 2, 2, "#bfe9ff");
+      px(bx + wob, by + 2, 2, 2, "#bfe9ff");
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+
+// ---------- animal rendering ----------
+function frameGrid(pack, state, t, seed) {
+  const fr = pack.frames || {};
+  let list = fr[state];
+  if (!list || !list.length) list = fr.idle || fr.working || fr.done || fr.attention;
+  if (!list || !list.length) return null;
+  const ms = pack.frameMs || 220;
+  const i = Math.floor((t * 1000 + seed * 300) / ms) % list.length;
+  return list[i];
+}
+
+function drawAnimalFrame(grid, palette, scale, cx, feetY, hol, target) {
+  if (!grid) return;
+  const g = target || ctx;
+  const rows = grid.length;
+  const gw = Math.max(...grid.map(r => r.length));
+  const sw = gw * scale, sh = rows * scale;
+  const ox = Math.round(cx - sw / 2);
+  const oy = Math.round(feetY - sh) + hol;
+  for (let r = 0; r < rows; r++) {
+    const line = grid[r];
+    for (let c = 0; c < line.length; c++) {
+      const ch = line[c];
+      if (ch === "." || ch === " ") continue;
+      const col = palette[ch];
+      if (!col) continue;
+      g.fillStyle = col;
+      g.fillRect(ox + c * scale, oy + r * scale, scale, scale);
+    }
+  }
+}
+
+// habitat pools: which creatures live in each theme
+const THEME_POOLS = {
+  garden: ["critter", "rabbit", "guinea-pig", "mouse", "hamster", "capybara", "llama", "alpaca", "deer", "hedgehog", "squirrel", "fox"],
+  ocean: ["mermaid", "goldfish", "otter", "penguin", "bubbleshell", "dragon"],
+  cozy: ["cat", "dog", "kitten", "puppy", "rabbit", "hamster", "guinea-pig", "mouse", "rat", "ferret", "parrot", "budgie", "goldfish"],
+  wild: ["puff", "emberling", "leafsprout", "dragon", "unicorn", "moonmoth", "critter", "fox", "squirrel", "hedgehog", "deer", "bear", "raccoon"],
+  space: ["robot", "moonmoth", "unicorn", "dragon", "puff", "critter"]
+};
+
+function poolPackFor(w, themeKey) {
+  const pool = (THEME_POOLS[themeKey || theme._key || "garden"] || [])
+    .map(n => animals.find(a => a.name === n)).filter(Boolean);
+  if (!pool.length) return null;
+  return pool[hash((w && w.project) || (w && w.id) || "grove") % pool.length];
+}
+
+function hexToHsl(hex) {
+  hex = (hex || "#ffffff").replace("#", "");
+  if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+  const r = parseInt(hex.slice(0, 2), 16) / 255, g = parseInt(hex.slice(2, 4), 16) / 255, b = parseInt(hex.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+    else if (max === g) h = ((b - r) / d + 2) / 6;
+    else h = ((r - g) / d + 4) / 6;
+  }
+  return [h, l, s];
+}
+function hslToHex(h, s, l) {
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1; if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  let r, g, b;
+  if (s === 0) { r = g = b = l; }
+  else {
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p2 = 2 * l - q;
+    r = hue2rgb(p2, q, h + 1 / 3); g = hue2rgb(p2, q, h); b = hue2rgb(p2, q, h - 1 / 3);
+  }
+  const to = x => Math.round(x * 255).toString(16).padStart(2, "0");
+  return "#" + to(r) + to(g) + to(b);
+}
+// recolour a role to one colour while keeping its light/mid/dark shading (eyes/nose/outline are never in roles)
+function applyRoleColor(palette, chars, color) {
+  if (!chars || !chars.length) return;
+  const t = hexToHsl(color);
+  const orig = chars.map(ch => ({ ch, hsl: hexToHsl(palette[ch] || "#ffffff") }));
+  const avgL = orig.reduce((a, o) => a + o.hsl[1], 0) / orig.length;
+  for (const o of orig) {
+    const rel = avgL > 0.02 ? (o.hsl[1] - avgL) / avgL : 0;
+    const l = Math.max(0.07, Math.min(0.96, t[1] + rel * 0.42));
+    palette[o.ch] = hslToHex(t[0], Math.max(0.05, t[2]), l);
+  }
+}
+
+function relLum(hex) {
+  hex = (hex || "#000000").replace("#", "");
+  if (hex.length === 3) hex = hex.split("").map(c => c + c).join("");
+  const c = [0, 2, 4].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+// Eyes / nose / mouth / outline are never in roles. Keep every role shade far enough (luminance) from them
+// so features never disappear, even with extreme colour choices or variants (e.g. dark skin vs dark eyes).
+const FEATURE_MIN_DIFF = 0.05;
+function hslForRelLum(h, sq, targetLum) {
+  // binary search HSL lightness so relative luminance hits targetLum
+  let lo = 0.02, hi = 0.99;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) / 2;
+    if (relLum(hslToHex(h, sq, mid)) < targetLum) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+function guardFeatures(palette, pack) {
+  const roles = (pack && pack.roles) || {};
+  const roleChars = new Set();
+  for (const chars of Object.values(roles)) for (const ch of chars) roleChars.add(ch);
+  const featLums = [];
+  for (const [ch, hx] of Object.entries(palette)) {
+    if (!roleChars.has(ch) && hx) featLums.push(relLum(hx));
+  }
+  if (!featLums.length) return;
+  const minF = Math.min(...featLums), maxF = Math.max(...featLums);
+  const dist = lum => Math.min(...featLums.map(f => Math.abs(lum - f)));
+  for (const chars of Object.values(roles)) {
+    for (const ch of chars) {
+      if (!palette[ch]) continue;
+      const hsl = hexToHsl(palette[ch]);
+      const h = hsl[0], l = hsl[1], sq = hsl[2];
+      const curLum = relLum(palette[ch]);
+      if (dist(curLum) >= FEATURE_MIN_DIFF) continue;
+      // try lifting above the feature band, else dropping below it
+      const cands = [];
+      const above = maxF + FEATURE_MIN_DIFF + 0.01;
+      if (above <= 0.95) cands.push(above);
+      const below = minF - FEATURE_MIN_DIFF - 0.01;
+      if (below >= 0.005) cands.push(below);
+      let bestHex = palette[ch], bestScore = dist(curLum);
+      for (const target of cands) {
+        const nl = hslForRelLum(h, sq, target);
+        const cand = hslToHex(h, sq, nl);
+        const sc = dist(relLum(cand));
+        if (sc > bestScore) { bestScore = sc; bestHex = cand; }
+        if (sc >= FEATURE_MIN_DIFF) { bestHex = cand; break; }
+      }
+      palette[ch] = bestHex;
+    }
+  }
+}
+
+// is a role colour allowed? false when it would sit too close (luminance) to eyes / nose / mouth / outline
+function failingFeatureCount(pal, roles, chars) {
+  const roleChars = new Set(Object.values(roles || {}).flat());
+  const featLums = Object.entries(pal).filter(([ch]) => !roleChars.has(ch)).map(([, hx]) => relLum(hx));
+  if (!featLums.length) return 0;
+  let n = 0;
+  for (const ch of chars) {
+    const lum = relLum(pal[ch]);
+    if (Math.min(...featLums.map(f => Math.abs(lum - f))) < FEATURE_MIN_DIFF) n++;
+  }
+  return n;
+}
+function roleColorAllowed(pack, role, color) {
+  if (!pack || !pack.roles || !pack.roles[role]) return true;
+  const chars = pack.roles[role];
+  const baseFail = failingFeatureCount(pack.palette, pack.roles, chars);
+  const pal = Object.assign({}, pack.palette);
+  applyRoleColor(pal, chars, color);
+  guardFeatures(pal, pack);
+  const newFail = failingFeatureCount(pal, pack.roles, chars);
+  return newFail === 0 || newFail <= baseFail;
+}
+
+function swatchListFor(pack, role) {
+  return (pack.palettes && pack.palettes[role] && pack.palettes[role].length) ? pack.palettes[role].slice() : PRESET_COLORS.slice();
+}
+// first swatch = default (original role colours, shown as a multi-colour gradient); onPick(null) resets the role to default
+function appendRoleSwatches(sw, pack, role, cur, hasOverride, onPick) {
+  const dcols = ((pack.roles || {})[role] || []).map(c => pack.palette[c]).filter(Boolean);
+  dcols.sort((a, b) => relLum(b) - relLum(a));
+  const n = Math.min(4, dcols.length), picks = [];
+  for (let i = 0; i < n; i++) picks.push(dcols[n === 1 ? 0 : Math.round(i * (dcols.length - 1) / (n - 1))]);
+  const db = document.createElement("button");
+  db.className = "sw default" + (!hasOverride ? " on" : "");
+  db.style.background = picks.length > 1 ? "linear-gradient(135deg," + picks.join(",") + ")" : (picks[0] || "#fff");
+  db.title = "default (original colours)";
+  db.addEventListener("click", () => onPick(null));
+  sw.appendChild(db);
+  let colors = swatchListFor(pack, role);
+  if (hasOverride && !colors.some(c => c.toLowerCase() === cur.toLowerCase())) colors.unshift(cur.toLowerCase());
+  for (const col of colors) {
+    if (!roleColorAllowed(pack, role, col)) continue;
+    const b = document.createElement("button");
+    b.className = "sw" + (hasOverride && col.toLowerCase() === cur.toLowerCase() ? " on" : "");
+    b.style.background = col;
+    b.title = col;
+    b.addEventListener("click", () => onPick(col));
+    sw.appendChild(b);
+  }
+}
+
+function favouriteList() {
+  const favs = Array.isArray(config.favorites) ? config.favorites : [];
+  return favs.map(n => animals.find(a => a.name === n)).filter(Boolean);
+}
+
+function favouriteForWorker(w) {
+  // rotate generic top-3 favourites across terminals in a STABLE order (project, then id)
+  const favs = favouriteList();
+  if (!favs.length) return null;
+  if (!w || !w.project || w.id === "empty") return favs[0]; // empty state = top 1
+  const stable = workers.slice().sort((a, b) => {
+    const pa = (a.project || "").toLowerCase(), pb = (b.project || "").toLowerCase();
+    if (pa !== pb) return pa < pb ? -1 : 1;
+    return (a.id || "") < (b.id || "") ? -1 : ((a.id || "") > (b.id || "") ? 1 : 0);
+  });
+  let idx = stable.findIndex(x => x.id === w.id);
+  if (idx < 0) idx = Math.abs(hash(w.id || w.project)) % favs.length;
+  return favs[idx % favs.length];
+}
+
+function pickAnimal(w) {
+  // 1) manual pencil assignment for this terminal wins
+  const assign = config.assign || {};
+  const proj = w.project || "";
+  let wanted = proj ? (assign[w.id] || assign[proj]) : null;
+  let pack = null;
+  if (Array.isArray(wanted)) {
+    const list = wanted.map(n => animals.find(a => a.name === n)).filter(Boolean);
+    if (list.length) pack = list[0];
+  } else if (wanted && wanted !== "auto") {
+    pack = animals.find(a => a.name === wanted);
+  }
+  // 2) rotate the generic top 3 favourites (empty state shows top 1)
+  if (!pack) pack = favouriteForWorker(w);
+  // 3) stable fallback when no favourites chosen (never depends on the theme/background)
+  if (!pack) pack = animals.find(a => a.name === "critter") || animals[0] || BUILTIN_CRITTER;
+  return pack;
+}
+
+function drawWorker(w, cx, feetY, state, t, seed, hoveredTile) {
+  const pack = pickAnimal(w);
+  const scale = pack.scale || 3;
+  const palette = Object.assign({}, pack.palette || {});
+
+  // user customisation: config.customize[animalName] = { variant: "tabby", roles: { hair: "#4a90d9", skin: "#f1c9a5" } }
+  const cust = {}; // colour customisation disabled for now — original artwork colours only
+
+  // per-project leaf colour variant for the built-in critter
+  let leaf = null;
+  if (pack.builtin && pack.leafVariants) {
+    leaf = pack.leafVariants[hash(w.project || w.id) % pack.leafVariants.length];
+    palette.l = leaf.l; palette.d = leaf.d;
+  }
+
+  // shadow
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = "#2a1c1f";
+  ctx.beginPath();
+  ctx.ellipse(cx, feetY - 2, 20, 6, 0, 0, 6.29);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  let hop = 0;
+  if (state === "working") hop = Math.round(Math.sin(t * 7 + seed) * 1.2);
+  else if (state === "attention") hop = Math.round(-Math.abs(Math.sin(t * 6 + seed)) * 5);
+  else if (state === "done") hop = Math.round(-Math.abs(Math.sin(t * 2.4 + seed)) * 1.5);
+  else if (state === "idle") hop = Math.round(Math.sin(t * 1.2 + seed) * 0.6);
+
+  if (pack.builtin) {
+    // built-in critter: one static grid, state expressed with eye/hop overlays
+    const rows = CRITTER_ROWS;
+    const S = scale;
+    const ox = Math.round(cx - 16 * S / 2), oy = Math.round(feetY - rows.length * S) + hop;
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < rows[r].length; c++) {
+        const ch = rows[r][c];
+        if (ch === ".") continue;
+        const col = palette[ch];
+        if (!col) continue;
+        px(ox + c * S, oy + r * S, S, S, col);
+      }
+    }
+    if (state === "idle") {
+      px(ox + 5 * S, oy + 7 * S, 2 * S, 2 * S, palette.o);
+      px(ox + 9 * S, oy + 7 * S, 2 * S, 2 * S, palette.o);
+      px(ox + 5 * S, oy + 8 * S, 2 * S, S, palette.e);
+      px(ox + 9 * S, oy + 8 * S, 2 * S, S, palette.e);
+    } else if (state === "done") {
+      px(ox + 5 * S, oy + 6 * S, 2 * S, 3 * S, palette.o);
+      px(ox + 9 * S, oy + 6 * S, 2 * S, 3 * S, palette.o);
+      px(ox + 5 * S, oy + 8 * S, S, S, palette.e);
+      px(ox + 6 * S, oy + 7 * S, S, S, palette.e);
+      px(ox + 11 * S, oy + 8 * S, S, S, palette.e);
+      px(ox + 10 * S, oy + 7 * S, S, S, palette.e);
+    } else if (state === "attention") {
+      px(ox + 5 * S, oy + 7 * S, S, S, "#ffffff");
+      px(ox + 9 * S, oy + 7 * S, S, S, "#ffffff");
+    }
+    if (state === "working") {
+      const tap = Math.round(Math.abs(Math.sin(t * 7 + seed)) * 3);
+      const tx = ox + 15 * S - 2, ty = oy + 11 * S + tap;
+      px(tx, ty, S, S, palette.k);
+      px(tx, ty - S, S, S, "#b07a4a");
+      px(tx - S, ty - 2 * S, S, S, "#b07a4a");
+      px(tx + S, ty - 2 * S, S * 2, S, "#cfd6e6");
+      px(tx + S, ty - S, S * 2, S, "#aab3c9");
+    }
+  } else {
+    // data-driven animal pack: animated frame for this state + slow integer motion
+    const packWith = Object.assign({}, pack, { palette });
+    const grid = frameGrid(packWith, state, t, seed);
+    const S = scale;
+    let mY = 0, mX = 0;
+    if (state === "working") {
+      mY = -Math.abs(Math.sin(t * 2.4 + seed)) * 3.0;
+      mX = Math.sin(t * 2.4 + seed) * 1.0;
+    } else if (state === "attention") {
+      mY = -Math.abs(Math.sin(t * 2.0 + seed)) * 3.6;
+      mX = Math.sin(t * 2.0 + seed) * 1.2;
+    } else if (state === "done") {
+      mY = -Math.abs(Math.sin(t * 1.7 + seed)) * 5.5;
+      mX = Math.sin(t * 1.7 + seed) * 0.8;
+    } else {
+      mY = Math.sin(t * 0.8 + seed) * 1.1;
+    }
+    drawAnimalFrame(grid, palette, S, cx + Math.round(mX), feetY + Math.round(mY), 0);
+  }
+
+  // hover bracket
+  if (hoveredTile) {
+    const grid = pack.builtin ? CRITTER_ROWS : frameGrid(pack, state, 0, 0);
+    const rowsN = grid ? grid.length : 16;
+    const gwN = grid ? Math.max(...grid.map(r => r.length)) : 16;
+    const dispH = rowsN * scale;
+    const top = feetY - dispH - 4;
+    const w = Math.max(34, Math.round(gwN * scale / 2) + 6), h = dispH + 8;
+    const c = theme.titleColor;
+    px(cx - w, top, 8, 2, c); px(cx - w, top, 2, 8, c);
+    px(cx + w - 8, top, 8, 2, c); px(cx + w - 2, top, 2, 8, c);
+    px(cx - w, top + h - 2, 8, 2, c); px(cx - w, top + h - 8, 2, 8, c);
+    px(cx + w - 8, top + h - 2, 8, 2, c); px(cx + w - 2, top + h - 8, 2, 8, c);
+  }
+}
+
+// pixel speech bubble
+function drawBubble(cx, bottomY, symbol, fill, t, seed) {
+  const w = 30, h = 26, x = Math.round(cx - w / 2);
+  const bob = Math.round(Math.sin(t * 4 + seed) * 2);
+  const y = Math.round(bottomY - h + bob);
+  const e = "#2a2136";
+  px(x + 4, y, w - 8, h, e);
+  px(x, y + 4, w, h - 8, e);
+  px(x + 2, y + 2, w - 4, h - 4, e);
+  px(x + 4, y + 2, w - 8, h - 4, fill);
+  px(x + 2, y + 4, w - 4, h - 8, fill);
+  px(cx - 4, y + h - 2, 8, 2, e);
+  px(cx - 2, y + h, 4, 2, e);
+  px(cx - 2, y + h - 2, 4, 2, fill);
+  ctx.fillStyle = "#2a2136";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  if (symbol === "!") {
+    ctx.font = "900 18px ui-monospace, Menlo, monospace";
+    ctx.fillText("!", cx, y + h / 2 + 1);
+  } else if (symbol === "?") {
+    ctx.font = "900 16px ui-monospace, Menlo, monospace";
+    ctx.fillText("?", cx, y + h / 2 + 1);
+  } else if (symbol === "check") {
+    ctx.fillStyle = "#1c8a62";
+    ctx.font = "900 17px ui-monospace, Menlo, monospace";
+    ctx.fillText("✓", cx, y + h / 2 + 1);
+  } else if (symbol === "working") {
+    for (let i = 0; i < 3; i++) {
+      const a = 0.35 + 0.65 * Math.abs(Math.sin(t * 4 - i * 0.7));
+      ctx.globalAlpha = a;
+      px(cx - 9 + i * 7, y + h / 2 - 2, 4, 4, "#2a2136");
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.textBaseline = "alphabetic";
+}
+
+function fmtDur(ms) {
+  if (ms < 0) ms = 0;
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return s + "s";
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + "m";
+  return Math.floor(m / 60) + "h";
+}
+function stateLabel(st) {
+  return { working: "WORKING", attention: "NEEDS YOU", done: "DONE", idle: "IDLE" }[st] || "IDLE";
+}
+function stateColor(st) {
+  return { working: theme.working, attention: theme.attention, done: theme.done, idle: theme.idle }[st] || theme.idle;
+}
+function clipText(text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let s = text;
+  while (s.length > 1 && ctx.measureText(s + "…").width > maxW) s = s.slice(0, -1);
+  return s + "…";
+}
+
+const OCEAN_ANIMALS = ["mermaid", "otter", "bubbleshell"];
+const COZY_ANIMALS = ["cat", "dog", "kitten", "puppy", "hamster", "guinea-pig", "mouse", "rat", "ferret", "goldfish"];
+const TREE_ANIMALS = ["parrot", "budgie", "koala"];
+const ICE_ANIMALS = ["penguin"];
+const FOREST_ANIMALS = [];
+const BAMBOO_ANIMALS = ["panda"];
+const LAB_ANIMALS = ["robot"];
+const GARDEN_ANIMALS = []; // garden animals now live in the wild meadow habitat
+
+function habitatFor(name) {
+  if (OCEAN_ANIMALS.includes(name)) return "ocean";
+  if (COZY_ANIMALS.includes(name)) return "cozy";
+  if (TREE_ANIMALS.includes(name)) return "tree";
+  if (ICE_ANIMALS.includes(name)) return "ice";
+  if (FOREST_ANIMALS.includes(name)) return "forest";
+  if (BAMBOO_ANIMALS.includes(name)) return "bamboo";
+  if (LAB_ANIMALS.includes(name)) return "lab";
+  if (GARDEN_ANIMALS.includes(name)) return "garden";
+  return "wild";
+}
+
+function tileHabitat(kind, x, y, w, h, t, seed) {
+  if (kind === "ocean") {
+    const bands = ["#1c6d86", "#227d94", "#2a8ea2", "#33a0b0", "#3db0b8"];
+    const bh = Math.ceil(h / bands.length);
+    for (let i = 0; i < bands.length; i++) px(x, y + i * bh, w, Math.min(bh, h - i * bh), bands[i]);
+    px(x, y + h - 12, w, 12, "#e0c48f");
+    px(x, y + h - 12, w, 2, "#f0d9a8");
+    for (let i = 0; i < 8; i++) px(x + 6 + Math.floor((seed * 13 + i * 37) % (w - 12)), y + h - 9, 2, 2, "#c9a56e");
+    const cx1 = x + 10, cy1 = y + h - 12;
+    px(cx1, cy1 - 16, 4, 16, "#ff8b94"); px(cx1 + 4, cy1 - 10, 5, 4, "#ff8b94"); px(cx1 - 4, cy1 - 8, 4, 4, "#ff8b94"); px(cx1 + 2, cy1 - 22, 3, 6, "#ffb3ba");
+    const cx2 = x + w - 22, cy2 = y + h - 12;
+    px(cx2, cy2 - 12, 4, 12, "#ffb86b"); px(cx2 - 4, cy2 - 6, 5, 4, "#ffb86b"); px(cx2 + 4, cy2 - 9, 4, 4, "#ffd08a");
+    for (let i = 0; i < 3; i++) { const sx2 = x + 30 + i * 5 + Math.round(Math.sin(t * 1.5 + i + seed) * 2); px(sx2, y + h - 26 + i * 2, 3, 14 - i * 2, "#2f9a7a"); }
+    for (let k = 0; k < 4; k++) {
+      const by = y + h - 12 - ((t * 12 + k * 17 + seed * 9) % (h - 18));
+      const bx = x + 16 + k * Math.floor((w - 30) / 4) + Math.round(Math.sin(t * 1.8 + k) * 3);
+      ctx.globalAlpha = 0.7;
+      px(bx, by, 3, 3, "#d6f4ff"); px(bx + 1, by + 1, 1, 1, "#ffffff");
+      ctx.globalAlpha = 1;
+    }
+  } else if (kind === "cozy") {
+    px(x, y, w, h, "#a06d49");
+    for (let yy = y + 12; yy < y + h; yy += 14) px(x, yy, w, 2, "#7d5233");
+    const mx = x + 12, my = y + 26, mw = w - 24, mh = h - 34;
+    px(mx + 4, my, mw - 8, mh, "#6b3d3d");
+    px(mx, my + 4, mw, mh - 8, "#6b3d3d");
+    px(mx + 4, my + 3, mw - 8, mh - 6, "#c96b6b");
+    px(mx + 3, my + 4, mw - 6, mh - 8, "#c96b6b");
+    px(mx + 8, my + 8, mw - 16, 2, "#e58f8f");
+    px(mx + 8, my + mh - 10, mw - 16, 2, "#a85151");
+    px(mx + 10, my + 14, mw - 20, 2, "#e58f8f");
+    px(mx + mw - 26, my + 8, 18, 10, "#f3c98b"); px(mx + mw - 24, my + 9, 14, 8, "#ffdfae");
+  } else if (kind === "forest") {
+    // koala forest: misty eucalyptus woods
+    px(x, y, w, h, "#3f8058");
+    px(x, y, w, 26, "#57a377");
+    px(x, y + 26, w, 2, "#4a916a");
+    // distant tree silhouettes
+    for (let i = 0; i < 5; i++) { const tx = x + 10 + i * 34; px(tx, y + 10, 8, h - 22, "#2f6b4f"); px(tx - 6, y + 4, 20, 10, "#2a6146"); }
+    // foreground eucalyptus trunks left/right with pale bark
+    for (const tx of [x + 6, x + w - 14]) {
+      px(tx, y, 8, h - 8, "#c9b9a0"); px(tx + 2, y, 2, h - 8, "#e8dcc6"); px(tx + 5, y + 10, 2, 12, "#a89478");
+      px(tx - 4, y, 16, 10, "#3f9a63"); px(tx - 8, y + 8, 24, 8, "#358a57"); px(tx + 2, y + 16, 12, 4, "#4aa86c");
+    }
+    // grass floor + leaves
+    px(x, y + h - 10, w, 10, "#356b47"); px(x, y + h - 10, w, 2, "#4a8a5c");
+    for (let i = 0; i < 6; i++) px(x + 8 + i * 24, y + h - 8, 3, 5, "#4a8a5c");
+    for (let i = 0; i < 4; i++) { const lx = x + 20 + ((seed * 9 + i * 31) % (w - 40)); const ly = y + 16 + ((i * 19) % (h - 36)); px(lx, ly, 5, 2, "#8fce8f"); px(lx, ly + 2, 2, 2, "#8fce8f"); }
+  } else if (kind === "bamboo") {
+    // panda bamboo grove
+    px(x, y, w, h, "#5f9a6b"); px(x, y, w, 22, "#74b07e");
+    for (let i = 0; i < 6; i++) {
+      const bx = x + 12 + i * 26 + (i % 2) * 4;
+      px(bx, y, 6, h - 8, "#8fce6a"); px(bx + 1, y, 2, h - 8, "#aee08a"); px(bx + 4, y, 2, h - 8, "#6aa84f");
+      for (let sy2 = y + 10; sy2 < y + h - 8; sy2 += 16) px(bx, sy2, 6, 2, "#6aa84f");
+      px(bx - 6, y + 14 + (i * 7) % 30, 8, 3, "#3f8a4f"); px(bx + 6, y + 22 + (i * 5) % 24, 8, 3, "#3f8a4f");
+    }
+    px(x, y + h - 9, w, 9, "#3f7a4a"); px(x, y + h - 9, w, 2, "#55975e");
+  } else if (kind === "tree") {
+    // birds in a tree: sky + leafy canopy + branch perch
+    px(x, y, w, h, "#4f8fb5"); px(x, y, w, 18, "#63a4c8"); px(x, y + 30, w, 16, "#3f7fa5");
+    // soft clouds
+    px(x + 14, y + 10, 22, 6, "#d8eef8"); px(x + 20, y + 6, 12, 6, "#eef8fc");
+    px(x + w - 44, y + 16, 26, 6, "#d8eef8");
+    // canopy
+    for (let i = 0; i < 9; i++) { const cx = x + 6 + i * 19; px(cx, y, 22, 16, "#3f8a4f"); px(cx + 4, y + 12, 16, 8, "#35804a"); px(cx + 2, y + 4, 8, 4, "#59a865"); }
+    // trunk + big branch perch near ground
+    px(x + w - 26, y + 10, 12, h - 26, "#7a5233"); px(x + w - 24, y + 10, 3, h - 26, "#946a45");
+    px(x + 8, y + h - 30, w - 34, 8, "#7a5233"); px(x + 8, y + h - 30, w - 34, 2, "#946a45");
+    px(x + 8, y + h - 24, 12, 6, "#6a4528"); px(x + 46, y + h - 24, 8, 4, "#6a4528");
+    // leaves on branch + grass floor
+    px(x + 14, y + h - 36, 10, 4, "#4aa862"); px(x + 30, y + h - 34, 8, 4, "#3f9a58");
+    px(x, y + h - 10, w, 10, "#3f7a4a"); px(x, y + h - 10, w, 2, "#55975e");
+  } else if (kind === "ice") {
+    // penguin icy area with igloo
+    px(x, y, w, h, "#8fc7e8"); px(x, y, w, 22, "#b5e0f5");
+    // snow floes / icebergs
+    px(x + 6, y + 30, 26, 12, "#d6f0ff"); px(x + 10, y + 24, 16, 8, "#eefaff");
+    px(x + w - 40, y + 44, 30, 10, "#cfeaf8"); px(x + w - 34, y + 38, 18, 8, "#eefaff");
+    // snow ground
+    px(x, y + h - 26, w, 26, "#eef8ff"); px(x, y + h - 26, w, 3, "#ffffff");
+    // igloo (right side)
+    const ix = x + w - 56, iy = y + h - 14;
+    for (let r = 0; r < 12; r += 3) { const rw = 14 + r * 2; if (rw > 44) break; px(ix + 22 - rw, iy - r - 3, rw * 2, 3, "#dceef8"); }
+    px(ix + 12, iy - 14, 20, 14, "#f4fbff"); px(ix + 4, iy - 12, 36, 12, "#e3f2fb");
+    for (let yy2 = iy - 12; yy2 < iy; yy2 += 4) px(ix + 4, yy2, 36, 1, "#b9d7e8");
+    px(ix + 16, iy - 9, 12, 9, "#5b7f96"); px(ix + 18, iy - 7, 8, 7, "#3f6076");
+    // snowflakes
+    for (let k = 0; k < 6; k++) {
+      const fx = x + 10 + ((seed * 13 + k * 29) % (w - 20));
+      const fy = y + ((t * 10 + k * 19) % (h - 14));
+      px(fx, fy, 2, 2, "#ffffff");
+    }
+  } else if (kind === "lab") {
+    // robot in a lab — nobody in space
+    px(x, y, w, h, "#3d4a66"); px(x, y, w, 20, "#4a5878");
+    for (let i = 0; i < 4; i++) px(x + 8 + i * 38, y + 4, 24, 10, "#5b6b90"); // wall panels
+    // floor tiles
+    px(x, y + h - 22, w, 22, "#6b7896"); px(x, y + h - 22, w, 2, "#8a97b5");
+    for (let fx2 = x + 18; fx2 < x + w; fx2 += 28) px(fx2, y + h - 20, 2, 20, "#5b6782");
+    // lab bench left with beakers
+    px(x + 6, y + h - 40, 56, 6, "#c9d4e8"); px(x + 10, y + h - 34, 4, 12, "#8a97b5"); px(x + 52, y + h - 34, 4, 12, "#8a97b5");
+    px(x + 14, y + h - 48, 8, 8, "#7fe0d6"); px(x + 16, y + h - 44, 4, 8, "#5ec9be");
+    px(x + 28, y + h - 52, 8, 12, "#ffd76b"); px(x + 30, y + h - 46, 4, 10, "#e0b545");
+    px(x + 42, y + h - 46, 8, 6, "#ff9fb8");
+    // monitor showing robot status bars
+    px(x + w - 48, y + 16, 36, 26, "#232b45"); px(x + w - 45, y + 19, 30, 20, "#2f7f8f");
+    const bl = 0.5 + 0.5 * Math.abs(Math.sin(t * 2 + seed));
+    px(x + w - 42, y + 22, Math.max(2, Math.round(16 * bl)), 3, "#7fe08a"); px(x + w - 42, y + 28, 12, 3, "#ffd95a"); px(x + w - 42, y + 34, 20, 2, "#bfe9ff");
+    // warning stripes on bench edge
+    for (let i = 0; i < 4; i++) px(x + 10 + i * 12, y + h - 40, 5, 2, "#ffd95a");
+  } else if (kind === "garden") {
+    // garden animals: mostly grass with a tilled soil patch in the middle
+    px(x, y, w, h, "#4f9a5a");
+    // scattered grass tufts all around
+    for (let i = 0; i < 18; i++) {
+      const gx = x + 3 + ((seed * 7 + i * 23) % (w - 8)), gy = y + 3 + ((i * 13 + seed * 5) % (h - 8));
+      px(gx, gy, 2, 5, "#3f854d"); px(gx + 2, gy + 1, 2, 4, "#68b56c");
+    }
+    // tilled soil patch inset
+    const px0 = x + 16, py0 = y + 20, pw = w - 32, ph = h - 28;
+    px(px0 + 3, py0, pw - 6, ph, "#5d3f2e");
+    px(px0, py0 + 3, pw, ph - 6, "#5d3f2e");
+    px(px0 + 3, py0 + 2, pw - 6, ph - 4, "#6d4a36");
+    for (let fy = py0 + 10; fy < py0 + ph - 4; fy += 10) { px(px0 + 5, fy, pw - 10, 2, "#5d3f2e"); px(px0 + 8, fy + 2, 8, 1, "#7b553e"); }
+    // grass fringe over soil edges + flowers
+    for (let i = 0; i < 8; i++) px(x + 2 + i * 20, y + h - 6, 4, 4, "#68b56c");
+    for (const [fx, fy, col] of [[8, 12, "#ffd95a"], [24, 8, "#ff9fc4"], [w - 14, 12, "#fff3b0"], [w - 30, 9, "#c9a6ff"], [w - 8, h - 16, "#ffd95a"]]) {
+      px(x + fx, y + fy, 2, 2, col); px(x + fx + 2, y + fy + 2, 2, 2, col);
+    }
+    // sprout left
+    px(x + 6, y + 24, 2, 8, "#3fa35b"); px(x + 2, y + 26, 4, 2, "#8ede79"); px(x + 9, y + 25, 4, 2, "#8ede79");
+  } else { // wild meadow / forest (pocket creatures etc.)
+    px(x, y, w, h, "#4f9a5a");
+    for (let i = 0; i < Math.floor(w / 9); i++) {
+      const gx = x + 4 + i * 9, gy = y + 8 + ((i * 29 + seed * 17) % (h - 22));
+      px(gx, gy, 2, 6, "#3f854d"); px(gx + 2, gy + 2, 2, 4, "#68b56c");
+    }
+    for (let i = 0; i < 8; i++) {
+      const fx = x + 6 + ((seed * 7 + i * 23) % (w - 12)), fy = y + 8 + ((seed * 5 + i * 17) % (h - 16));
+      px(fx, fy, 2, 2, ["#ffd95a", "#ffb4a2", "#ffffff", "#c9a6ff"][i % 4]);
+    }
+  }
+}
+
+function drawPlot(w, x, y, t, idx) {
+  const T = theme;
+  const st = w.state || "idle";
+  const accent = stateColor(st);
+  const seed = (hash(w.id) % 1000) / 100;
+
+  const sx = x + 4, sy = y + 48, sw = TILE_W - 8, sh = 92;
+  px(sx - 4, sy + 6, 4, sh - 12, T.groundDark);
+  px(sx + sw, sy + 6, 4, sh - 12, T.groundDark);
+  // plot body (stepped corners) + mini habitat of this worker's animal (independent of the app background)
+  const hab = habitatFor(pickAnimal(w).name);
+  const edgeCol = hab === "ocean" ? "#154f63" : hab === "space" ? "#221d44" : hab === "cozy" ? "#5a3a2a" : "#3a2a26";
+  px(sx + 4, sy, sw - 8, sh, edgeCol);
+  px(sx, sy + 4, sw, sh - 8, edgeCol);
+  px(sx + 3, sy + 3, sw - 6, sh - 6, "#000000");
+  px(sx + 4, sy + 2, sw - 8, 3, edgeCol);
+  tileHabitat(hab, sx + 3, sy + 3, sw - 6, sh - 6, t, seed);
+  if (st === "attention") {
+    const pulse = 0.55 + 0.45 * Math.abs(Math.sin(t * 5 + seed));
+    ctx.globalAlpha = pulse;
+    px(sx + 4, sy - 2, sw - 8, 3, accent);
+    px(sx - 2, sy + 4, 3, sh - 8, accent);
+    px(sx + sw - 1, sy + 4, 3, sh - 8, accent);
+    px(sx + 4, sy + sh - 1, sw - 8, 3, accent);
+    ctx.globalAlpha = 1;
+  } else if (st === "working") {
+    px(sx + 4, sy - 2, sw - 8, 2, accent);
+    px(sx + 4, sy + sh, sw - 8, 2, T.groundDeep);
+  } else if (st === "done") {
+    px(sx + 4, sy + sh, sw - 8, 2, accent);
+  }
+  if (hovered === w.id) {
+    ctx.globalAlpha = 0.18;
+    px(sx - 2, sy - 4, sw + 4, sh + 8, T.titleColor);
+    ctx.globalAlpha = 1;
+  }
+
+  // state chip metrics first (top-right) so the nameplate can use all remaining width
+  const label = stateLabel(st);
+  ctx.font = "800 8px ui-monospace, Menlo, monospace";
+  const lw = ctx.measureText(label).width + 16;
+  const lx = x + TILE_W - lw - 2;
+
+  // nameplate (top-left) — full project name: shrink font, then wrap to 2 lines
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const name = (w.project || "terminal").toUpperCase();
+  const availW = lx - (x + 2) - 4;
+  let nameFs = 10, nameLines = null;
+  for (const size of [10, 9, 8]) {
+    ctx.font = "700 " + size + "px ui-monospace, Menlo, monospace";
+    if (ctx.measureText(name).width + 14 <= availW) { nameFs = size; nameLines = [name]; break; }
+  }
+  if (!nameLines) {
+    nameFs = 8;
+    ctx.font = "700 8px ui-monospace, Menlo, monospace";
+    const maxW = availW - 14;
+    let l1 = "", l2 = "";
+    for (const ch of name) {
+      if (ctx.measureText(l1 + ch).width <= maxW || !l1) l1 += ch; else l2 += ch;
+    }
+    nameLines = l2 ? [l1, clipText(l2, maxW)] : [l1];
+  }
+  let nw = 14;
+  for (const ln of nameLines) nw = Math.max(nw, ctx.measureText(ln).width + 14);
+  nw = Math.min(nw, availW);
+  const plateH = nameLines.length === 1 ? 20 : 30;
+  px(x + 2, y + 2, nw, plateH, T.plate);
+  px(x + 2, y + 2, nw, 2, T.plateBorder);
+  px(x + 2, y + plateH, nw, 2, T.plateBorder);
+  px(x + 2, y + 2, 2, plateH, T.plateBorder);
+  px(x + nw, y + 2, 2, plateH, T.plateBorder);
+  ctx.fillStyle = T.plateText;
+  if (nameLines.length === 1) {
+    ctx.fillText(nameLines[0], x + 9, y + 13);
+  } else {
+    ctx.fillText(nameLines[0], x + 9, y + 10);
+    ctx.fillText(nameLines[1], x + 9, y + 21);
+  }
+
+  // state chip (top-right)
+  px(lx, y + 2, lw, 20, T.plate);
+  px(lx, y + 2, lw, 2, T.plateBorder);
+  px(lx, y + 20, lw, 2, T.plateBorder);
+  px(lx, y + 2, 2, 20, T.plateBorder);
+  px(lx + lw, y + 2, 2, 20, T.plateBorder);
+  const blink = st === "attention" ? (0.4 + 0.6 * Math.abs(Math.sin(t * 5))) : 1;
+  ctx.globalAlpha = blink;
+  px(lx + 6, y + 9, 6, 6, accent);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = accent;
+  ctx.font = "800 8px ui-monospace, Menlo, monospace";
+  ctx.fillText(label, lx + 15, y + 13);
+
+  // per-terminal edit pencil (under the state chip) — choose this terminal's animal
+  const ect = { x: x + TILE_W - 26, y: y + 26, w: 20, h: 16, worker: w };
+  editRects.push(ect);
+  const eHov = editHover === w.id;
+  px(ect.x, ect.y, ect.w, ect.h, T.plate);
+  px(ect.x, ect.y, ect.w, 2, T.plateBorder);
+  px(ect.x, ect.y + ect.h - 2, ect.w, 2, T.plateBorder);
+  px(ect.x, ect.y, 2, ect.h, T.plateBorder);
+  px(ect.x + ect.w - 2, ect.y, 2, ect.h, T.plateBorder);
+  const pc = eHov ? "#ffffff" : T.plateText;
+  for (let i = 0; i < 4; i++) px(ect.x + 6 + i, ect.y + 9 - i, 2, 2, pc);
+  px(ect.x + 11, ect.y + 3, 2, 2, "#2a2136");
+
+  // animal
+  const cx = x + TILE_W / 2;
+  const feetY = y + 122;
+  drawWorker(w, cx, feetY, st, t, seed, hovered === w.id);
+
+  // bubbles — sit just above the worker's head, whatever its sprite size
+  const wPack = pickAnimal(w);
+  const wScale = wPack.scale || 3;
+  const wGrid = wPack.builtin ? CRITTER_ROWS : frameGrid(wPack, st, 0, 0);
+  const wDispH = (wGrid ? wGrid.length : 16) * wScale;
+  const bubbleBottom = Math.max(y + 30, Math.min(y + 76, feetY - wDispH + 10));
+  if (st === "attention") drawBubble(cx, bubbleBottom, "!", "#ffe066", t, seed);
+  else if (st === "done") drawBubble(cx, bubbleBottom, "check", "#b7f5d8", t, seed);
+  else if (st === "working") drawBubble(cx, bubbleBottom, "working", T.bubbleFill, t, seed);
+
+  // state particle effects
+  if (st === "working") {
+    for (let i = 0; i < 4; i++) {
+      const life = ((t * 1.1 + i * 0.25 + seed) % 1);
+      const pxx = cx + 18 + Math.sin(i * 2.1 + seed) * 6 + life * (i % 2 ? 10 : -8);
+      const pyy = feetY - 6 - Math.sin(life * Math.PI) * 16 + (life > 0.5 ? 10 : 0);
+      ctx.globalAlpha = 1 - life * 0.7;
+      px(pxx, pyy, 3, 3, T.particle[i % 4]);
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (st === "done") {
+    const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 3 + seed));
+    ctx.globalAlpha = tw;
+    for (const [sx2, sy2] of [[cx - 34, feetY - 44], [cx + 34, feetY - 30], [cx + 28, feetY - 52]]) {
+      px(sx2, sy2 - 3, 2, 8, "#fff3b0"); px(sx2 - 3, sy2, 8, 2, "#fff3b0");
+    }
+    ctx.globalAlpha = 1;
+    if (T.decor === "garden") {
+      // flower bloom
+      const fx = cx + 42, base = feetY - 2;
+      const bloom = Math.min(1, 0.7 + 0.3 * Math.abs(Math.sin(t * 2 + seed)));
+      px(fx, base - 10, 3, 10, "#3fa35b");
+      px(fx - 4, base - 6, 4, 3, "#8ede79");
+      px(fx + 3, base - 8, 4, 3, "#8ede79");
+      ctx.globalAlpha = bloom;
+      px(fx - 2, base - 16, 7, 6, "#ff9fc4");
+      px(fx, base - 18, 3, 3, "#ffb7d5");
+      px(fx - 1, base - 14, 5, 3, "#ffe066");
+      ctx.globalAlpha = 1;
+    }
+  }
+  if (st === "idle") {
+    ctx.save();
+    ctx.font = "800 11px ui-monospace, Menlo, monospace";
+    for (let i = 0; i < 2; i++) {
+      const life = ((t * 0.5 + i * 0.5 + seed * 0.1) % 1);
+      ctx.globalAlpha = (1 - life) * 0.9;
+      ctx.fillStyle = "#d9d2f5";
+      ctx.fillText("z", cx + 18 + life * 14 + i * 4, feetY - 46 - life * 18 - i * 4);
+    }
+    ctx.restore();
+  }
+
+  // title plate (bottom)
+  ctx.font = "600 9px ui-monospace, Menlo, monospace";
+  ctx.textAlign = "left";
+  const elapsed = fmtDur(nowMs - (w.since || nowMs));
+  const elW = ctx.measureText(elapsed).width;
+  const rawTitle = w.title || (st === "idle" ? "waiting for command" : "");
+  const title = clipText(rawTitle, TILE_W - 26 - elW - 8);
+  px(x + 2, y + 124, TILE_W - 4, 20, T.plate);
+  px(x + 2, y + 124, TILE_W - 4, 2, T.plateBorder);
+  px(x + 2, y + 142, TILE_W - 4, 2, T.plateBorder);
+  px(x + 2, y + 124, 2, 20, T.plateBorder);
+  px(x + TILE_W - 4, y + 124, 2, 20, T.plateBorder);
+  ctx.fillStyle = st === "attention" ? "#ffe9a8" : T.chipText;
+  ctx.fillText(title, x + 9, y + 135);
+  ctx.fillStyle = T.muted;
+  ctx.textAlign = "right";
+  ctx.fillText(elapsed, x + TILE_W - 9, y + 135);
+  ctx.textAlign = "left";
+
+  if (flash[w.id] && flash[w.id] > performance.now()) {
+    ctx.globalAlpha = 0.35;
+    px(sx, sy, sw, sh, T.titleColor);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawFooter() {
+  const T = theme;
+  const y = H - 46;
+  const counts = { working: 0, attention: 0, done: 0, idle: 0 };
+  for (const w of workers) counts[w.state] = (counts[w.state] || 0) + 1;
+  const items = [["working", "working"], ["attention", "needs you"], ["done", "done"], ["idle", "idle"]];
+  ctx.font = "600 9px ui-monospace, Menlo, monospace";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const widths = items.map(([k, lbl]) => 10 + ctx.measureText(lbl + " " + counts[k]).width + 12);
+  const total = widths.reduce((a, b) => a + b, 0);
+  let x = Math.max(14, (W - total) / 2);
+  for (let i = 0; i < items.length; i++) {
+    const [k, lbl] = items[i];
+    px(x, y - 4, 8, 8, stateColor(k));
+    ctx.fillStyle = counts[k] > 0 ? T.footerActive : T.footerText;
+    ctx.fillText(lbl + " " + counts[k], x + 12, y + 1);
+    x += widths[i];
+  }
+  ctx.textAlign = "center";
+  ctx.fillStyle = T.footerText;
+  ctx.font = "600 8px ui-monospace, Menlo, monospace";
+  ctx.fillText("CLICK TO JUMP · RIGHT-CLICK TO CHANGE ANIMAL", W / 2, H - 22);
+  ctx.textBaseline = "alphabetic";
+}
+
+function drawEmpty(t) {
+  const T = theme;
+  const cx = W / 2, cy = 300;
+  px(cx - 70, cy + 6, 140, 4, T.groundDark);
+  ctx.globalAlpha = 0.35;
+  ctx.fillStyle = "#1a2f26";
+  ctx.beginPath(); ctx.ellipse(cx, cy + 8, 30, 9, 0, 0, 6.29); ctx.fill();
+  ctx.globalAlpha = 1;
+  drawWorker({ id: "empty", project: "" }, cx, cy + 8, "idle", t, 1, false);
+  ctx.textAlign = "center";
+  ctx.fillStyle = T.titleColor;
+  ctx.font = "800 11px ui-monospace, Menlo, monospace";
+  ctx.fillText("NO TERMINALS OPEN YET", cx, cy + 52);
+  ctx.fillStyle = T.subColor;
+  ctx.font = "600 9px ui-monospace, Menlo, monospace";
+  ctx.fillText("OPEN A NEW TERMINAL — WORKERS APPEAR HERE", cx, cy + 70);
+  ctx.fillStyle = T.footerText;
+  ctx.fillText("plugs into zsh + Claude Code automatically", cx, cy + 86);
+  ctx.textAlign = "left";
+}
+
+const TILE_W = 174, TILE_H = 146, COL_X = [18, 208], ROW_Y0 = 80;
+function layout() {
+  const rows = Math.max(1, Math.ceil(workers.length / 2));
+  return Math.max(560, ROW_Y0 + rows * TILE_H + 62);
+}
+
+let started = 0;
+function frame(ts) {
+  if (!started) started = ts;
+  const t = (ts - started) / 1000;
+  if (nowMs) nowMs += 16;
+  drawBackdrop(t);
+  plotRects = [];
+  editRects = [];
+  if (workers.length === 0) {
+    drawEmpty(t);
+  } else {
+    for (let i = 0; i < workers.length; i++) {
+      const col = i % 2, row = Math.floor(i / 2);
+      const x = COL_X[col], y = ROW_Y0 + row * TILE_H;
+      plotRects.push({ x, y, w: TILE_W, h: TILE_H, worker: workers[i] });
+      drawPlot(workers[i], x, y, t, i);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
+// ---------- native bridge ----------
+function post(obj) {
+  if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.grove) {
+    window.webkit.messageHandlers.grove.postMessage(obj);
+  }
+}
+
+window.groveJump = function (id) {
+  flash[id] = performance.now() + 220;
+  post({ type: "jump", id: id });
+};
+
+window.groveRender = function (payload) {
+  payload = payload || {};
+  const incomingTheme = (payload.config && payload.config.theme) || "garden";
+  theme = THEMES[incomingTheme] || THEMES.garden;
+  theme._key = THEMES[incomingTheme] ? incomingTheme : "garden";
+  config = payload.config || {};
+  const packs = (payload.animals || []).filter(Boolean);
+  animals = packs.some(p => p.name === "critter") ? packs.slice() : [BUILTIN_CRITTER].concat(packs);
+  document.body.style.background = theme.sky[0];
+  titleEl.style.color = theme.titleColor;
+  titleEl.textContent = "PIXEL " + (config.title || theme.label);
+  document.getElementById("themeBtn").textContent = theme.label;
+  sub.style.color = theme.subColor;
+  sub.style.textShadow = "1px 1px 0 " + theme.subShadow;
+  workers = payload.workers || [];
+  if (payload.now) nowMs = payload.now;
+  if (panelOpen) {
+    const sig = JSON.stringify([panelAnimal, customFor(panelAnimal), theme.label]);
+    if (sig !== panelSig) renderPanel(false);
+  }
+  const fromHost = payload.config !== undefined;
+  if (fromHost && !setupChecked) {
+    setupChecked = true;
+    if (!config.setupDone) openSetup(true);
+  }
+  if (setupChecked && config.setupDone && setupOpen && setupFirstRun) closeSetup();
+  if (setupOpen) {
+    const ssig = JSON.stringify([setupAnimal, customFor(setupAnimal), theme._key, workers.map(x => x.project)]);
+    if (ssig !== setupSig) renderSetup(false);
+  }
+  const h = layout();
+  if (h !== H) resize(h);
+  const att = workers.filter(w => w.state === "attention").length;
+  const work = workers.filter(w => w.state === "working").length;
+  sub.textContent = workers.length === 0
+    ? "YOUR TERMINALS, AT A GLANCE"
+    : `${workers.length} WORKER${workers.length === 1 ? "" : "S"} · ${work} WORKING · ${att} NEEDS YOU`;
+  const counts = { working: 0, attention: 0, done: 0, idle: 0 };
+  for (const w of workers) counts[w.state] = (counts[w.state] || 0) + 1;
+  const legendRow = document.getElementById("legendRow");
+  if (legendRow) {
+    legendRow.innerHTML = [["working", "working"], ["attention", "needs you"], ["done", "done"], ["idle", "idle"]]
+      .map(([k, lbl]) => `<span class="item"><i style="background:${stateColor(k)}"></i>${lbl} ${counts[k]}</span>`).join("");
+  }
+};
+
+canvas.addEventListener("mousemove", (e) => {
+  const r = canvas.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  for (const er of editRects) {
+    if (mx >= er.x && mx <= er.x + er.w && my >= er.y && my <= er.y + er.h) {
+      editHover = er.worker.id;
+      hovered = er.worker.id;
+      canvas.style.cursor = "pointer";
+      tip.textContent = "Edit animal & colours — " + (er.worker.project || er.worker.id);
+      tip.classList.add("show");
+      return;
+    }
+  }
+  editHover = null;
+  let hit = null;
+  for (const p of plotRects) {
+    if (mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h) { hit = p; break; }
+  }
+  if (hit) {
+    hovered = hit.worker.id;
+    canvas.style.cursor = "pointer";
+    tip.textContent = `${hit.worker.project || "terminal"} · ${hit.worker.title || ""} — click to jump`;
+    tip.classList.add("show");
+  } else {
+    hovered = null;
+    canvas.style.cursor = "default";
+    tip.classList.remove("show");
+  }
+});
+canvas.addEventListener("mouseleave", () => {
+  hovered = null;
+  editHover = null;
+  tip.classList.remove("show");
+});
+canvas.addEventListener("click", (e) => {
+  const r = canvas.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  for (const er of editRects) {
+    if (mx >= er.x && mx <= er.x + er.w && my >= er.y && my <= er.y + er.h) {
+      openPanelForWorker(er.worker.id);
+      return;
+    }
+  }
+  for (const p of plotRects) {
+    if (mx >= p.x && mx <= p.x + p.w && my >= p.y && my <= p.y + p.h) {
+      flash[p.worker.id] = performance.now() + 220;
+      post({ type: "jump", id: p.worker.id });
+      return;
+    }
+  }
+});
+canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); });
+document.getElementById("quit").addEventListener("click", () => post({ type: "quit" }));
+document.getElementById("themeBtn").addEventListener("click", () => post({ type: "nextTheme" }));
+
+// ---------- customise panel ----------
+const PRESET_COLORS = ["#ff8fb6", "#ff7f66", "#ffd76b", "#f6c9a9", "#8a5a3a", "#4a90d9", "#38b2ac", "#7fe08a", "#c9a6ff", "#ffffff", "#2a2136", "#c97834"];
+const editBtn = document.getElementById("editBtn");
+const panelEl = document.getElementById("panel");
+const pAnimal = document.getElementById("pAnimal");
+const pWorker = document.getElementById("pWorker");
+const pVariant = document.getElementById("pVariant");
+const pVariantRow = document.getElementById("pVariantRow");
+const pRoles = document.getElementById("pRoles");
+const pReset = document.getElementById("pReset");
+const pClose = document.getElementById("pClose");
+let panelOpen = false;
+let panelAnimal = null;
+let panelWorkerId = null;
+let panelSig = "";
+
+function packByName(name) { return animals.find(a => a.name === name); }
+function customFor(name) { return (config.customize && config.customize[name]) || {}; }
+function postCustom(animal, customize) { post({ type: "setCustomize", animal: animal, customize: customize }); }
+
+
+function drawPreviewCanvas(cv, animalName, ts) {
+  const ctx2 = cv.getContext("2d");
+  ctx2.imageSmoothingEnabled = false;
+  const bg = BG_IMAGES[theme._key];
+  if (bg) {
+    ctx2.drawImage(bg, 96, 170, 208, 208, 0, 0, 120, 120);
+  } else {
+    ctx2.fillStyle = theme.ground || "#0f1330";
+    ctx2.fillRect(0, 0, 120, 120);
+  }
+  const pack = packByName(animalName);
+  if (!pack) return;
+  const palette = Object.assign({}, pack.palette);
+  const t = ts / 1000;
+  const grid = pack.builtin ? CRITTER_ROWS : frameGrid(Object.assign({}, pack, { palette }), "working", t, 0);
+  if (!grid) return;
+  const rows = grid.length, gw = Math.max(...grid.map(r => r.length));
+  const S = Math.max(1, Math.min(4, Math.floor(100 / Math.max(rows, gw))));
+  drawAnimalFrame(grid, palette, S, 60, 108, 0, ctx2);
+}
+const pPreview = document.getElementById("pPreview");
+function panelPreviewTick(ts) {
+  if (!panelOpen) return;
+  requestAnimationFrame(panelPreviewTick);
+  drawPreviewCanvas(pPreview, panelAnimal, ts);
+}
+
+function openPanelForWorker(id) {
+  panelWorkerId = id;
+  const w = workers.find(x => x.id === id);
+  if (w) panelAnimal = pickAnimal(w).name;
+  panelSig = "";
+  panelOpen = true;
+  panelEl.classList.add("open");
+  requestAnimationFrame(panelPreviewTick);
+  renderPanel(true);
+}
+
+function openPanel() {
+  panelWorkerId = null;
+  panelOpen = true;
+  panelEl.classList.add("open");
+  requestAnimationFrame(panelPreviewTick);
+  if (!panelAnimal) panelAnimal = "critter";
+  panelSig = "";
+  renderPanel(true);
+}
+function closePanel() {
+  panelOpen = false;
+  panelEl.classList.remove("open");
+}
+
+function renderPanel(rebuildAnimals) {
+  if (!panelOpen) return;
+  if (rebuildAnimals) {
+    pAnimal.innerHTML = "";
+    for (const a of animals) {
+      const o = document.createElement("option");
+      o.value = a.name;
+      o.textContent = a.label || a.name;
+      pAnimal.appendChild(o);
+    }
+  }
+  if (!animals.some(a => a.name === panelAnimal)) panelAnimal = animals[0] ? animals[0].name : "critter";
+  pAnimal.value = panelAnimal;
+  const pack = packByName(panelAnimal);
+  if (!pack) return;
+  pWorker.innerHTML = "";
+  const oW0 = document.createElement("option");
+  oW0.value = "";
+  oW0.textContent = "— colours only for " + (pack.label || pack.name) + " —";
+  pWorker.appendChild(oW0);
+  for (const w of workers) {
+    const o = document.createElement("option");
+    o.value = w.id;
+    o.textContent = (w.project || w.id) + "  ·  " + (pickAnimal(w).label || pickAnimal(w).name);
+    pWorker.appendChild(o);
+  }
+  if (panelWorkerId && !workers.some(w => w.id === panelWorkerId)) panelWorkerId = null;
+  pWorker.value = panelWorkerId || "";
+  const psTitle = document.getElementById("pTitle");
+  const pW = panelWorkerId ? workers.find(w => w.id === panelWorkerId) : null;
+  if (psTitle) psTitle.textContent = pW ? ("CUSTOMISE · " + (pW.project || pW.id)) : "CUSTOMISE";
+  const cust = customFor(panelAnimal);
+  panelSig = JSON.stringify([panelAnimal, cust, theme.label]);
+  // variants
+  let variants = Object.keys(pack.variants || {});
+  if (!variants.length) variants = ["default"];
+  pVariantRow.style.display = (pack.variants && Object.keys(pack.variants).length > 1) ? "" : "none";
+  pVariant.innerHTML = "";
+  for (const v of variants) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    pVariant.appendChild(o);
+  }
+  const curVar = cust.variant || "default";
+  pVariant.value = variants.includes(curVar) ? curVar : variants[0];
+  // roles
+  pRoles.innerHTML = "";
+  const roles = pack.roles || {};
+  if (!Object.keys(roles).length) {
+    const d = document.createElement("div");
+    d.className = "p-note";
+    d.textContent = "This animal has no recolourable roles defined.";
+    pRoles.appendChild(d);
+  }
+  for (const [role, chars] of Object.entries(roles)) {
+    const varPal = (pack.variants && pack.variants[pVariant.value]) || {};
+    const cur = (cust.roles && cust.roles[role]) || varPal[chars[0]] || pack.palette[chars[0]] || "#ffffff";
+    const row = document.createElement("div");
+    row.className = "p-row";
+    const lab = document.createElement("div");
+    lab.className = "p-label";
+    lab.textContent = role.toUpperCase();
+    const sw = document.createElement("div");
+    sw.className = "swatches";
+    const hasOv = !!(cust.roles && Object.prototype.hasOwnProperty.call(cust.roles, role));
+    appendRoleSwatches(sw, pack, role, cur, hasOv, (col) => setRole(role, col));
+    row.appendChild(lab);
+    row.appendChild(sw);
+    pRoles.appendChild(row);
+  }
+}
+
+function setRole(role, color) {
+  const pack = packByName(panelAnimal);
+  if (!pack) return;
+  let cust = JSON.parse(JSON.stringify(customFor(panelAnimal)));
+  if (color === null) {
+    if (cust.roles) {
+      delete cust.roles[role];
+      if (!Object.keys(cust.roles).length) delete cust.roles;
+    }
+    const isEmpty = (!cust.roles || !Object.keys(cust.roles).length) && (!cust.variant || cust.variant === "default");
+    postCustom(panelAnimal, isEmpty ? null : cust);
+  } else {
+    cust.roles = Object.assign({}, cust.roles || {});
+    cust.roles[role] = color;
+    if (!cust.variant) cust.variant = pVariant.value;
+    postCustom(panelAnimal, cust);
+  }
+  panelSig = "";
+  renderPanel(false);
+}
+
+editBtn.addEventListener("click", () => {
+  if (panelOpen) closePanel();
+  openSetup(false);
+});
+pClose.addEventListener("click", closePanel);
+pAnimal.addEventListener("change", () => {
+  panelAnimal = pAnimal.value;
+  panelSig = "";
+  if (panelWorkerId) {
+    const w = workers.find(x => x.id === panelWorkerId);
+    if (w) {
+      const assign = Object.assign({}, config.assign || {});
+      assign[w.project] = panelAnimal;
+      config = Object.assign({}, config, { assign });
+      post({ type: "setAssign", project: w.project, animal: panelAnimal });
+    }
+  }
+  renderPanel(false);
+});
+pWorker.addEventListener("change", () => {
+  panelWorkerId = pWorker.value || null;
+  if (panelWorkerId) {
+    const w = workers.find(x => x.id === panelWorkerId);
+    if (w) panelAnimal = pickAnimal(w).name;
+  }
+  panelSig = "";
+  renderPanel(false);
+});
+pVariant.addEventListener("change", () => {
+  const cust = JSON.parse(JSON.stringify(customFor(panelAnimal)));
+  cust.variant = pVariant.value;
+  delete cust.roles; // start variant cleanly; role overrides applied after
+  postCustom(panelAnimal, cust);
+  panelSig = "";
+  renderPanel(false);
+});
+pReset.addEventListener("click", () => {
+  postCustom(panelAnimal, null);
+  panelSig = "";
+  renderPanel(false);
+});
+
+// ---------- setup / onboarding ----------
+const setupEl = document.getElementById("setup");
+const sThemes = document.getElementById("sThemes");
+const sWorkers = document.getElementById("sWorkers");
+const sAnimal = document.getElementById("sAnimal");
+const sVariant = document.getElementById("sVariant");
+const sRoles = document.getElementById("sRoles");
+const sPreview = document.getElementById("sPreview");
+const sDone = document.getElementById("sDone");
+const sSkip = document.getElementById("sSkip");
+let setupOpen = false;
+let setupAnimal = null;
+let setupSig = "";
+let setupChecked = false;
+
+let setupFirstRun = false;
+function openSetup(firstRun) {
+  setupFirstRun = !!firstRun;
+  setupOpen = true;
+  setupEl.classList.add("open");
+  const isSettings = !setupFirstRun;
+  const headTitle = setupEl.querySelector(".s-head span");
+  if (headTitle) headTitle.textContent = isSettings ? "SETTINGS" : "WELCOME TO PIXEL GROVE";
+  sDone.textContent = isSettings ? "DONE" : "START GROVE →";
+  sSkip.textContent = isSettings ? "CLOSE" : "SKIP";
+  if (!setupAnimal) {
+    if (workers.length) setupAnimal = pickAnimal(workers[0]).name;
+    else setupAnimal = (THEME_POOLS[theme._key] && THEME_POOLS[theme._key][0]) || "critter";
+  }
+  renderSetup(true);
+  requestAnimationFrame(setupPreviewTick);
+}
+function closeSetup() {
+  setupOpen = false;
+  setupEl.classList.remove("open");
+}
+
+function renderSetup(rebuild) {
+  if (!setupOpen) return;
+  // 1 — backgrounds
+  sThemes.innerHTML = "";
+  for (const key of Object.keys(THEMES)) {
+    const t = THEMES[key];
+    const d = document.createElement("div");
+    d.className = "s-theme" + (theme._key === key ? " on" : "");
+    const img = document.createElement("img");
+    img.src = "backgrounds/" + key + ".png";
+    img.alt = t.label;
+    const sp = document.createElement("span");
+    sp.textContent = t.label;
+    d.appendChild(img); d.appendChild(sp);
+    d.addEventListener("click", () => {
+      config = Object.assign({}, config, { theme: key });
+      theme = THEMES[key];
+      theme._key = key;
+      post({ type: "setTheme", name: key });
+      renderSetup(true);
+    });
+    sThemes.appendChild(d);
+  }
+  // 2 — generic top 3 favourites (default animals for every terminal)
+  const sFavs = document.getElementById("sFavs");
+  if (sFavs) {
+    const favs = Array.isArray(config.favorites) ? config.favorites.slice(0, 3) : [];
+    sFavs.innerHTML = "";
+    const fSels = [];
+    for (let k = 0; k < 3; k++) {
+      const sel = document.createElement("select");
+      sel.className = "p-select";
+      sel.style.fontSize = "10px";
+      sel.title = "favourite " + (k + 1);
+      const o0 = document.createElement("option");
+      o0.value = "";
+      o0.textContent = k === 0 ? "— top 1 —" : "— none —";
+      sel.appendChild(o0);
+      const og = document.createElement("optgroup");
+      og.label = "garden habitat";
+      for (const n of (THEME_POOLS.garden || [])) {
+        const pp = packByName(n);
+        if (!pp) continue;
+        const o = document.createElement("option"); o.value = n; o.textContent = pp.label || n; og.appendChild(o);
+      }
+      if (og.childNodes.length) sel.appendChild(og);
+      const og2 = document.createElement("optgroup");
+      og2.label = "all animals";
+      for (const a of animals) {
+        if ((THEME_POOLS.garden || []).includes(a.name)) continue;
+        const o = document.createElement("option"); o.value = a.name; o.textContent = a.label || a.name; og2.appendChild(o);
+      }
+      sel.appendChild(og2);
+      sel.value = favs[k] || "";
+      sel.addEventListener("change", () => {
+        const arr = fSels.map(x => x.value).filter(Boolean);
+        config = Object.assign({}, config, { favorites: arr });
+        post({ type: "setFavorites", animals: arr });
+        renderSetup(false);
+      });
+      fSels.push(sel);
+      sFavs.appendChild(sel);
+    }
+  }
+  // 2 — workers -> creatures
+  sWorkers.innerHTML = "";
+  if (!workers.length) {
+    const d = document.createElement("div");
+    d.className = "p-note";
+    d.textContent = "No terminals open yet — creatures are picked from the habitat pool for each theme. Open a terminal to choose up to 3 favourites for it here or via right-click.";
+    sWorkers.appendChild(d);
+  }
+  for (const w of workers) {
+    const row = document.createElement("div");
+    row.className = "s-worker";
+    row.style.flexDirection = "column";
+    row.style.alignItems = "stretch";
+    row.style.gap = "3px";
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:6px;";
+    const nm = document.createElement("div");
+    nm.className = "w-name";
+    nm.style.width = "auto";
+    nm.style.flex = "1";
+    nm.style.whiteSpace = "normal";
+    nm.style.wordBreak = "break-word";
+    nm.textContent = w.project || w.id;
+    head.appendChild(nm);
+    const autoP = poolPackFor(w, "garden") || pickAnimal(w);
+    const curAssign = (config.assign && (config.assign[w.project] || config.assign[w.id]));
+    const curList = Array.isArray(curAssign) ? curAssign.slice(0, 3) : (curAssign ? [curAssign] : []);
+    const hint = document.createElement("div");
+    hint.style.cssText = "font-size:7px;letter-spacing:1px;color:#77719e;white-space:nowrap;";
+    hint.textContent = curList.length ? ("TOP " + curList.length + " · SHOWN: " + (curList[0] || "")) : ("AUTO · HABITAT: " + (autoP.label || autoP.name));
+    head.appendChild(hint);
+    row.appendChild(head);
+    const fields = document.createElement("div");
+    fields.style.cssText = "display:flex;gap:4px;";
+    row.appendChild(fields);
+    const pool = (THEME_POOLS.garden || []).slice();
+    const sels = [];
+    for (let k = 0; k < 3; k++) {
+      const sel = document.createElement("select");
+      sel.className = "p-select";
+      sel.style.fontSize = "9px";
+      sel.style.padding = "3px 2px";
+      sel.title = "favourite " + (k + 1) + " for " + (w.project || w.id);
+      const o0 = document.createElement("option");
+      o0.value = "";
+      o0.textContent = k === 0 ? "auto: " + (autoP.label || autoP.name) : "— none —";
+      sel.appendChild(o0);
+      const og = document.createElement("optgroup");
+      og.label = "garden habitat";
+      for (const n of pool) {
+        const pp = packByName(n);
+        if (!pp) continue;
+        const o = document.createElement("option"); o.value = n; o.textContent = pp.label || n; og.appendChild(o);
+      }
+      if (og.childNodes.length) sel.appendChild(og);
+      const og2 = document.createElement("optgroup");
+      og2.label = "all animals";
+      for (const a of animals) {
+        if (pool.includes(a.name)) continue;
+        const o = document.createElement("option"); o.value = a.name; o.textContent = a.label || a.name; og2.appendChild(o);
+      }
+      sel.appendChild(og2);
+      sel.value = curList[k] || "";
+      sel.addEventListener("change", () => {
+        const arr = sels.map(x => x.value).filter(Boolean);
+        const nextAssign = Object.assign({}, config.assign || {});
+        if (arr.length) nextAssign[w.project] = arr; else delete nextAssign[w.project];
+        config = Object.assign({}, config, { assign: nextAssign });
+        post({ type: "setAssign", project: w.project, animal: arr });
+        renderSetup(false);
+      });
+      sels.push(sel);
+      fields.appendChild(sel);
+    }
+    sWorkers.appendChild(row);
+  }
+  // 3 — customise
+  sAnimal.innerHTML = "";
+  for (const a of animals) {
+    const o = document.createElement("option");
+    o.value = a.name; o.textContent = a.label || a.name;
+    sAnimal.appendChild(o);
+  }
+  if (!packByName(setupAnimal)) setupAnimal = animals[0] ? animals[0].name : "critter";
+  sAnimal.value = setupAnimal;
+  const pack = packByName(setupAnimal);
+  if (!pack) return;
+  const cust = customFor(setupAnimal);
+  let variants = Object.keys(pack.variants || {});
+  if (!variants.length) variants = ["default"];
+  const sVRow = document.getElementById("sVariantRow");
+  if (sVRow) sVRow.style.display = variants.length > 1 ? "" : "none";
+  sVariant.innerHTML = "";
+  for (const v of variants) {
+    const o = document.createElement("option");
+    o.value = v; o.textContent = v;
+    sVariant.appendChild(o);
+  }
+  const curVar = cust.variant || "default";
+  sVariant.value = variants.includes(curVar) ? curVar : variants[0];
+  const noteEl = document.getElementById("sLookNote");
+  if (noteEl) noteEl.textContent = "Saved look for " + (pack.label || pack.name) + " — applied to every " + (pack.label || pack.name) + " in every terminal (now and future).";
+  sRoles.innerHTML = "";
+  for (const [role, chars] of Object.entries(pack.roles || {})) {
+    const varPal = (pack.variants && pack.variants[sVariant.value]) || {};
+    const cur = (cust.roles && cust.roles[role]) || varPal[chars[0]] || pack.palette[chars[0]] || "#ffffff";
+    const row = document.createElement("div");
+    row.className = "p-row";
+    const lab = document.createElement("div");
+    lab.className = "p-label";
+    lab.textContent = role.toUpperCase();
+    const sw = document.createElement("div");
+    sw.className = "swatches";
+    const hasOv = !!(cust.roles && Object.prototype.hasOwnProperty.call(cust.roles, role));
+    appendRoleSwatches(sw, pack, role, cur, hasOv, (col) => {
+      let c2 = JSON.parse(JSON.stringify(customFor(setupAnimal)));
+      if (col === null) {
+        if (c2.roles) { delete c2.roles[role]; if (!Object.keys(c2.roles).length) delete c2.roles; }
+        const isEmpty = (!c2.roles || !Object.keys(c2.roles).length) && (!c2.variant || c2.variant === "default");
+        if (isEmpty) { postCustom(setupAnimal, null); delete (config.customize || {})[setupAnimal]; }
+        else { postCustom(setupAnimal, c2); config = Object.assign({}, config, { customize: Object.assign({}, config.customize || {}, { [setupAnimal]: c2 }) }); }
+      } else {
+        c2.roles = Object.assign({}, c2.roles || {}); c2.roles[role] = col;
+        if (!c2.variant) c2.variant = sVariant.value;
+        postCustom(setupAnimal, c2);
+        config = Object.assign({}, config, { customize: Object.assign({}, config.customize || {}, { [setupAnimal]: c2 }) });
+      }
+      renderSetup(false);
+    });
+    row.appendChild(lab);
+    row.appendChild(sw);
+    sRoles.appendChild(row);
+  }
+  setupSig = JSON.stringify([setupAnimal, customFor(setupAnimal), theme._key, workers.map(x => x.project)]);
+}
+
+function setupPreviewTick(ts) {
+  if (!setupOpen) return;
+  requestAnimationFrame(setupPreviewTick);
+  drawPreviewCanvas(sPreview, setupAnimal, ts);
+}
+
+function finishSetup() {
+  config = Object.assign({}, config, { setupDone: true });
+  post({ type: "finishSetup" });
+  closeSetup();
+}
+function closeSetupAction() {
+  if (setupFirstRun) finishSetup();
+  else closeSetup();
+}
+sDone.addEventListener("click", closeSetupAction);
+sSkip.addEventListener("click", closeSetupAction);
+sAnimal.addEventListener("change", () => { setupAnimal = sAnimal.value; renderSetup(false); });
+sVariant.addEventListener("change", () => {
+  const c2 = JSON.parse(JSON.stringify(customFor(setupAnimal)));
+  c2.variant = sVariant.value;
+  delete c2.roles;
+  postCustom(setupAnimal, c2);
+  config = Object.assign({}, config, { customize: Object.assign({}, config.customize || {}, { [setupAnimal]: c2 }) });
+  renderSetup(false);
+});
+
+
+resize(560);
+window.groveRender({ workers: [], now: Date.now() });
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

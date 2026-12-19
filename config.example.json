@@ -1,0 +1,8 @@
+{
+  "theme": "garden",
+  "defaultAnimal": "critter",
+  "assign": {
+    "Terminal Manager": "mermaid"
+  },
+  "title": "GROVE"
+}
