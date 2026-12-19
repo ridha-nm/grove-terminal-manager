@@ -55,7 +55,7 @@ In `~/.grove/config.json`:
 One-time: clone the repo and run the installer (macOS, Apple Silicon):
 
 ```sh
-git clone https://github.com/Pantas-bd/grove-terminal-manager.git
+git clone https://github.com/ridha-nm/grove-terminal-manager.git
 cd grove-terminal-manager
 ./install.sh
 ```
