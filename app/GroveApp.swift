@@ -193,8 +193,8 @@ let THEME_POOLS_S: [String: [String]] = [
     "garden": ["critter", "rabbit", "guinea-pig", "mouse", "hamster", "capybara", "llama", "alpaca", "deer", "hedgehog", "squirrel", "fox"],
     "ocean": ["mermaid", "goldfish", "otter", "penguin", "bubbleshell", "dragon"],
     "cozy": ["cat", "dog", "kitten", "puppy", "rabbit", "hamster", "guinea-pig", "mouse", "rat", "ferret", "parrot", "budgie", "goldfish"],
-    "wild": ["puff", "emberling", "leafsprout", "dragon", "unicorn", "moonmoth", "critter", "fox", "squirrel", "hedgehog", "deer", "bear", "raccoon"],
-    "space": ["robot", "moonmoth", "unicorn", "dragon", "puff", "critter"]
+    "wild": ["puff", "emberling", "leafsprout", "dragon", "unicorn", "moonmoth", "critter", "fox", "squirrel", "hedgehog", "deer", "bear", "raccoon", "mini-reid"],
+    "space": ["robot", "moonmoth", "unicorn", "dragon", "puff", "critter", "mini-reid"]
 ]
 
 struct ToastAnimal {

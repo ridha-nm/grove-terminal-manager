@@ -11,9 +11,19 @@ Click a worker tile → jumps to its terminal (VS Code, Terminal.app, iTerm2). C
 
 Only agent terminals are tracked (Claude Code / Claude Flash / other agent CLIs); plain shells are ignored. State lives in `~/.grove/workers/*.json` on your Mac — no terminal output text is stored, only project name, title (truncated), state, cwd, tty.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/garden.png" width="360" alt="Pixel Grove — garden theme with agent terminals tracked as animals in mini habitats">
+</p>
+<p align="center">
+  <img src="docs/screenshots/space.png" width="360" alt="Pixel Grove — space theme with mini-reid in its space habitat">
+  <img src="docs/screenshots/ocean.png" width="360" alt="Pixel Grove — ocean theme">
+</p>
+
 ## Built in
 
-- **40 animals** with 4-frame actions: sprout critter, thunderpuff, mermaid, cat, dog, kitten, puppy, rabbit, hamster, guinea pig, mouse, rat, ferret, parrot, budgie, goldfish, capybara, koala, panda, red panda, llama, alpaca, fox, squirrel, hedgehog, raccoon, otter, bear, deer, elephant, lion, tiger, penguin, moonmoth, emberling, leafsprout, bubbleshell, dragon, unicorn, robot.
+- **41 animals** with 4-frame actions: sprout critter, thunderpuff, mermaid, cat, dog, kitten, puppy, rabbit, hamster, guinea pig, mouse, rat, ferret, parrot, budgie, goldfish, capybara, koala, panda, red panda, llama, alpaca, fox, squirrel, hedgehog, raccoon, otter, bear, deer, elephant, lion, tiger, penguin, moonmoth, emberling, leafsprout, bubbleshell, dragon, unicorn, robot, mini-reid.
 - **Mini habitats** drawn inside each worker tile (app background untouched):
   - Ocean — mermaid, otter, bubbleshell: water, sand, coral, seaweed, bubbles
   - Cozy — cat, dog, kitten, puppy, hamster, guinea pig, mouse, rat, ferret, goldfish: wooden floor, pet mat, pillow
@@ -21,6 +31,7 @@ Only agent terminals are tracked (Claude Code / Claude Flash / other agent CLIs)
   - Bamboo grove — panda
   - Icy area — penguin: icebergs, snow, igloo
   - Lab — robot: lab walls, bench with beakers, monitor
+  - Space — mini-reid: starfield, ringed planet, lunar ground
   - Wild meadow — all other animals: grass, blades, wildflowers
 - **5 backgrounds/themes**: garden (default), ocean, cozy, meadow, space — chosen in SETTINGS or via the THEME button; stored in `~/.grove/config.json`.
 - **Animals**: SETTINGS → choose up to 3 favourite animals (generic top 3). Terminals rotate through them in a stable order (project, then id) unless a terminal has a manual choice from its ✎ pencil. Empty state shows favourite #1. Changing background never changes animals.
@@ -53,11 +64,14 @@ or just click the update bar inside the app when a new release exists.
 
 - `app/GroveApp.swift` — menu bar app (MenuBarExtra, WKWebView, notifications/toasts, jumps, window/process scanning, updater)
 - `app/scene.html` — pixel renderer: themes, mini habitats, animals, setup/settings, legend, update bar (no dependencies, no network)
-- `app/animals/*.json` — 40 built-in animal packs (4 states × 4 frames)
+- `app/animals/*.json` — 41 built-in animal packs (4 states × 4 frames)
 - `app/backgrounds/*.png` — 5 theme backgrounds
 - `app/icons/` — menu bar + app icon
 - `bin/grove-status` — writes worker state files (python3, stdlib only)
 - `hooks/claude-hook.sh` — Claude Code hook bridge (`$1` = event name, JSON on stdin)
+- `bin/grove-actions2pack.py` — convert a 4×4 (16-frame) or 2×2 sheet into an animal pack
+- `docs/screenshots/` — README screenshots (garden, space, ocean)
+- `PROMPT-NEW-CHARACTER.md` — Gemini prompt to generate a new 4×4 character sheet (description or reference image)
 - `build.sh`, `install.sh`, `update.sh`, `.github/workflows/release.yml`
 
 ## State model

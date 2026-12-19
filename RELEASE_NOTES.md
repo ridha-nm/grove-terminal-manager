@@ -2,6 +2,20 @@
 
 User-facing notes for every release. **Adding a release:** add the new `## vX.Y.Z` section at the top, bump `CFBundleShortVersionString` in `app/Info.plist`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. GitHub Actions publishes `Grove.zip` + `SHA256.txt` and uses the matching section below as the GitHub Release body.
 
+## v0.2.3 — 2026-12-19
+
+**New**
+- New animal **mini-reid** with its own space mini-habitat: starfield, ringed planet and lunar ground.
+- 41 built-in animals (4 states × 4 frames each).
+- README now shows screenshots of the garden, space and ocean looks.
+
+**Fixes**
+- Animals no longer float above the ground — each animation state sits on the tile ground line.
+- Underwater animals (mermaid, otter, bubbleshell) no longer draw a ground shadow.
+
+**How to update**
+- Already running v0.2.2: click the `↑ UPDATE v0.2.3 AVAILABLE — CLICK TO INSTALL` bar in the popup (or `./update.sh` in your clone).
+
 ## v0.2.2 — 2026-12-19
 
 **Fixes**

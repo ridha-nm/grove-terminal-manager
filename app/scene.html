@@ -600,6 +600,21 @@ function frameGrid(pack, state, t, seed) {
   return list[i];
 }
 
+// transparent rows under the lowest drawn pixel, across all frames of one state (max so jump frames stay airborne)
+function stateBottomPad(pack, state) {
+  const fr = pack.frames || {};
+  const list = (fr[state] && fr[state].length) ? fr[state] : (fr.idle || fr.working || fr.done || fr.attention || []);
+  let low = -1, rows = 0;
+  for (const g of list) {
+    if (!g || !g.length) continue;
+    rows = Math.max(rows, g.length);
+    for (let r = g.length - 1; r > low; r--) {
+      if (/[^.\s]/.test(g[r] || "")) { low = r; break; }
+    }
+  }
+  return rows > 0 && low >= 0 ? rows - 1 - low : 0;
+}
+
 function drawAnimalFrame(grid, palette, scale, cx, feetY, hol, target) {
   if (!grid) return;
   const g = target || ctx;
@@ -626,8 +641,8 @@ const THEME_POOLS = {
   garden: ["critter", "rabbit", "guinea-pig", "mouse", "hamster", "capybara", "llama", "alpaca", "deer", "hedgehog", "squirrel", "fox"],
   ocean: ["mermaid", "goldfish", "otter", "penguin", "bubbleshell", "dragon"],
   cozy: ["cat", "dog", "kitten", "puppy", "rabbit", "hamster", "guinea-pig", "mouse", "rat", "ferret", "parrot", "budgie", "goldfish"],
-  wild: ["puff", "emberling", "leafsprout", "dragon", "unicorn", "moonmoth", "critter", "fox", "squirrel", "hedgehog", "deer", "bear", "raccoon"],
-  space: ["robot", "moonmoth", "unicorn", "dragon", "puff", "critter"]
+  wild: ["puff", "emberling", "leafsprout", "dragon", "unicorn", "moonmoth", "critter", "fox", "squirrel", "hedgehog", "deer", "bear", "raccoon", "mini-reid"],
+  space: ["robot", "moonmoth", "unicorn", "dragon", "puff", "critter", "mini-reid"]
 };
 
 function poolPackFor(w, themeKey) {
@@ -847,13 +862,15 @@ function drawWorker(w, cx, feetY, state, t, seed, hoveredTile) {
     palette.l = leaf.l; palette.d = leaf.d;
   }
 
-  // shadow
-  ctx.globalAlpha = 0.35;
-  ctx.fillStyle = "#2a1c1f";
-  ctx.beginPath();
-  ctx.ellipse(cx, feetY - 2, 20, 6, 0, 0, 6.29);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  // shadow (not underwater — ocean creatures swim, they don't stand on ground)
+  if (habitatFor(pack.name) !== "ocean") {
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#2a1c1f";
+    ctx.beginPath();
+    ctx.ellipse(cx, feetY - 2, 20, 6, 0, 0, 6.29);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 
   let hop = 0;
   if (state === "working") hop = Math.round(Math.sin(t * 7 + seed) * 1.2);
@@ -918,7 +935,8 @@ function drawWorker(w, cx, feetY, state, t, seed, hoveredTile) {
     } else {
       mY = Math.sin(t * 0.8 + seed) * 1.1;
     }
-    drawAnimalFrame(grid, palette, S, cx + Math.round(mX), feetY + Math.round(mY), 0);
+    const groundShift = stateBottomPad(pack, state) * S;
+    drawAnimalFrame(grid, palette, S, cx + Math.round(mX), feetY + groundShift + Math.round(mY), 0);
   }
 
   // hover bracket
@@ -1003,6 +1021,7 @@ const ICE_ANIMALS = ["penguin"];
 const FOREST_ANIMALS = [];
 const BAMBOO_ANIMALS = ["panda"];
 const LAB_ANIMALS = ["robot"];
+const SPACE_ANIMALS = ["mini-reid"];
 const GARDEN_ANIMALS = []; // garden animals now live in the wild meadow habitat
 
 function habitatFor(name) {
@@ -1013,6 +1032,7 @@ function habitatFor(name) {
   if (FOREST_ANIMALS.includes(name)) return "forest";
   if (BAMBOO_ANIMALS.includes(name)) return "bamboo";
   if (LAB_ANIMALS.includes(name)) return "lab";
+  if (SPACE_ANIMALS.includes(name)) return "space";
   if (GARDEN_ANIMALS.includes(name)) return "garden";
   return "wild";
 }
@@ -1149,6 +1169,35 @@ function tileHabitat(kind, x, y, w, h, t, seed) {
     }
     // sprout left
     px(x + 6, y + 24, 2, 8, "#3fa35b"); px(x + 2, y + 26, 4, 2, "#8ede79"); px(x + 9, y + 25, 4, 2, "#8ede79");
+  } else if (kind === "space") {
+    // mini-reid in deep space: starfield, ringed pastel planet, lunar ground
+    px(x, y, w, h, "#120f33");
+    px(x, y, w, 22, "#191543");
+    px(x, y + 22, w, 2, "#221b54");
+    for (let i = 0; i < 16; i++) {
+      const sx3 = x + 4 + ((seed * 13 + i * 31) % (w - 8));
+      const sy3 = y + 4 + ((i * 17 + seed * 7) % 52);
+      const tw = 0.35 + 0.65 * Math.abs(Math.sin(t * 1.8 + i * 0.9 + seed));
+      ctx.globalAlpha = tw;
+      px(sx3, sy3, 2, 2, i % 3 === 0 ? "#fff3b0" : (i % 3 === 1 ? "#e0c2ff" : "#ffffff"));
+      ctx.globalAlpha = 1;
+    }
+    // ringed planet (top-right)
+    const plx = x + w - 40, ply = y + 12;
+    px(plx + 5, ply, 14, 18, "#b78ef0");
+    px(plx + 3, ply + 3, 18, 12, "#b78ef0");
+    px(plx + 7, ply + 3, 8, 5, "#e0c2ff");
+    px(plx + 9, ply + 11, 5, 3, "#9b74d6");
+    px(plx - 2, ply + 10, 28, 2, "#ffd76b");
+    px(plx + 2, ply + 13, 20, 2, "#e0b545");
+    // lunar ground
+    px(x, y + h - 20, w, 20, "#38325f");
+    px(x, y + h - 20, w, 2, "#4a4382");
+    for (const [cxr, cyr, cw] of [[14, 70, 8], [46, 76, 6], [w - 30, 72, 10], [w - 54, 78, 5]]) {
+      px(x + cxr, y + cyr, cw, 3, "#2c2750");
+      px(x + cxr + 2, y + cyr + 3, cw - 4, 2, "#2c2750");
+      if (cw >= 8) px(x + cxr + 2, y + cyr, cw - 4, 1, "#4a4382");
+    }
   } else { // wild meadow / forest (pocket creatures etc.)
     px(x, y, w, h, "#4f9a5a");
     for (let i = 0; i < Math.floor(w / 9); i++) {
@@ -1271,7 +1320,7 @@ function drawPlot(w, x, y, t, idx) {
 
   // animal
   const cx = x + TILE_W / 2;
-  const feetY = y + 122;
+  const feetY = y + 124;
   drawWorker(w, cx, feetY, st, t, seed, hovered === w.id);
 
   // bubbles — sit just above the worker's head, whatever its sprite size

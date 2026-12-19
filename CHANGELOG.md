@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.3 — 2026-12-19
+- Added **mini-reid** (41st animal): 4 states × 4 frames from a 4×4 Gemini action sheet, with its own space mini-habitat (starfield, ringed planet, lunar ground).
+- Fixed sprites floating above the ground: each state anchors its lowest drawn pixel to the tile ground line (handles 64×64 transparent bottom padding; jump frames keep relative lift).
+- Removed ground shadow for underwater animals (mermaid, otter, bubbleshell).
+- Added README screenshots (`docs/screenshots/`: garden, space, ocean) and `PROMPT-NEW-CHARACTER.md` (Gemini prompt for a new 4×4 = 16-frame character from a description or reference image).
+- Updated README, SPEC, RESUME, CHANGELOG and RELEASE_NOTES for 41 animals + space habitat.
+
 ## v0.2.2 — 2026-12-19
 - Fixed update loop / Dock pulsing: removed test-only env hooks (`GROVE_FAKE_CURRENT_VERSION`, `GROVE_TEST_INSTALL_UPDATE`) that could leak through relaunch and re-trigger updates every ~3s.
 - Update helper now launches with sanitized environment (all `GROVE_*` vars stripped) so nothing leaks into the relaunched app.

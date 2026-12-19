@@ -10,7 +10,8 @@ Personal tool: each Mac tracks only its own terminals. No team/manager view, no 
 - Menu bar app (`LSUIElement`, no Dock icon) with custom pixel menu bar icon + app icon.
 - Popup: pixel-art world rendered in a `WKWebView` (Canvas 2D, no external dependencies).
 - Track **agent terminals only**: Claude Code (precise events via Claude Code hooks) + Claude Flash / Codex / Gemini / Aider / OpenCode / Cursor / Goose / Cline agents detected by process scan. Plain shells are ignored.
-- 40 built-in animals, each with 4 states × 4 animation frames (64×64 grid, scale 1): `idle`, `working`, `attention` ("needs you"), `done`.
+- 41 built-in animals, each with 4 states × 4 animation frames (64×64 grid, scale 1): `idle`, `working`, `attention` ("needs you"), `done`.
+- Sprites ground automatically: each state anchors its lowest drawn pixel to the tile ground line (64×64 frames may have transparent bottom padding; jump frames keep their relative lift). Underwater animals (ocean habitat) draw no ground shadow.
 - Per-tile mini habitats (inside each worker tile; app background untouched):
   - Ocean: mermaid, otter, bubbleshell
   - Cozy: cat, dog, kitten, puppy, hamster, guinea pig, mouse, rat, ferret, goldfish
@@ -18,6 +19,7 @@ Personal tool: each Mac tracks only its own terminals. No team/manager view, no 
   - Bamboo grove: panda
   - Icy area: penguin
   - Lab: robot
+  - Space: mini-reid (starfield, ringed planet, lunar ground)
   - Wild meadow: all other animals
 - 5 app backgrounds/themes: `garden` (default), `ocean`, `cozy`, `wild` (MEADOW), `space` — chosen in SETTINGS or THEME button.
 - Animal selection per terminal: manual pencil assignment > rotation through generic top-3 favourites (stable order: project then tty id) > sprout critter. Empty state shows favourite #1. Theme changes never change animals.
@@ -52,11 +54,14 @@ toast panel, updater (URLSession/curl/unzip/SHA-256, helper script)
 ### Files
 - `app/GroveApp.swift` — app, store, scanning, notifications, jump, updater.
 - `app/scene.html` — renderer + UI overlays (setup/settings, legend, tooltip, update bar, update pill CSS).
-- `app/animals/*.json` — 40 packs: `name,label,scale,frameMs,palette,roles,palettes,frames{idle,working,attention,done}` (4 frames each, 64×64).
+- `app/animals/*.json` — 41 packs: `name,label,scale,frameMs,palette,roles,palettes,frames{idle,working,attention,done}` (4 frames each, 64×64).
 - `app/backgrounds/{garden,ocean,cozy,wild,space}.png` — 400×560.
 - `app/icons/` — `AppIcon.icns`, `AppIcon.iconset`, `menubar.png` (18×18 template).
 - `bin/grove-status` — python3 CLI writing worker state files (`hook <event>`, `list`, etc.).
 - `hooks/claude-hook.sh` — Claude hook bridge (`$1` event, JSON stdin: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Notification, Stop, SessionEnd).
+- `docs/screenshots/` — README screenshots (garden, space, ocean).
+- `PROMPT-NEW-CHARACTER.md` — Gemini prompt for generating a new 4×4 animal sheet.
+- `bin/grove-actions2pack.py` — convert 4×4 / 2×2 action sheets into animal packs.
 - `build.sh`, `install.sh`, `update.sh`, `.github/workflows/release.yml`.
 
 ### State model
