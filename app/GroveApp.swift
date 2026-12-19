@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import WebKit
 import UserNotifications
+import CryptoKit
 
 // MARK: - Model
 
@@ -455,6 +456,7 @@ final class GroveStore: ObservableObject {
             self?.refresh()
         }
         RunLoop.main.add(timer!, forMode: .common)
+        checkForUpdates()
         if ProcessInfo.processInfo.environment["GROVE_DEV_WINDOW"] == "1" {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -473,6 +475,8 @@ final class GroveStore: ObservableObject {
 
     private var workersSnapshot: [Worker] = []
     private var scanBusy = false
+    private var updateState: [String: Any] = ["available": false]
+    private var installingUpdate = false
     private var lastScan = 0.0
 
     // scans Terminal.app windows/tabs so already-open / unused terminals show up even without shell integration
@@ -899,10 +903,156 @@ final class GroveStore: ObservableObject {
             "now": Date().timeIntervalSince1970 * 1000,
             "config": loadConfig(),
             "animals": loadAnimals(),
+            "update": updateState,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
         wv.evaluateJavaScript("window.groveRender(\(json))", completionHandler: nil)
+    }
+
+    // MARK: - Lightweight self-update (GitHub Releases)
+
+    private func currentVersion() -> String {
+        if let v = ProcessInfo.processInfo.environment["GROVE_FAKE_CURRENT_VERSION"], !v.isEmpty { return v }
+        return (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.0.0"
+    }
+
+    private func verParts(_ v: String) -> [Int] {
+        v.trimmingCharacters(in: CharacterSet(charactersIn: "vV")).split(separator: ".").map { Int($0) ?? 0 }
+    }
+
+    private func isNewer(_ remote: String, than current: String) -> Bool {
+        let a = verParts(remote), b = verParts(current)
+        let n = max(a.count, b.count)
+        for i in 0..<n {
+            let x = i < a.count ? a[i] : 0
+            let y = i < b.count ? b[i] : 0
+            if x != y { return x > y }
+        }
+        return false
+    }
+
+    func checkForUpdates() {
+        let fm = FileManager.default
+        let stampFile = groveHome().appendingPathComponent("last-update-check.txt")
+        let force = ProcessInfo.processInfo.environment["GROVE_CHECK_UPDATE_NOW"] == "1"
+        let now = Date().timeIntervalSince1970
+        if !force, let data = try? Data(contentsOf: stampFile), let txt = String(data: data, encoding: .utf8), let last = Double(txt.trimmingCharacters(in: .whitespacesAndNewlines)), now - last < 20 * 3600 {
+            return
+        }
+        guard let url = URL(string: "https://api.github.com/repos/ridha-nm/grove-terminal-manager/releases/latest") else { return }
+        var req = URLRequest(url: url)
+        req.setValue("Grove Updater", forHTTPHeaderField: "User-Agent")
+        req.timeoutInterval = 12
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
+            guard let self = self, let data = data,
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let tag = obj["tag_name"] as? String else { return }
+            try? fm.createDirectory(at: groveHome(), withIntermediateDirectories: true)
+            try? String(now).write(to: stampFile, atomically: true, encoding: .utf8)
+            guard self.isNewer(tag, than: self.currentVersion()) else { return }
+            let assets = obj["assets"] as? [[String: Any]] ?? []
+            var zipURL: String? = nil, shaURL: String? = nil
+            for a in assets {
+                let name = a["name"] as? String ?? ""
+                if name == "Grove.zip" { zipURL = a["browser_download_url"] as? String }
+                if name == "SHA256.txt" { shaURL = a["browser_download_url"] as? String }
+            }
+            guard let z = zipURL else { return }
+            let ver = tag.trimmingCharacters(in: CharacterSet(charactersIn: "vV"))
+            DispatchQueue.main.async {
+                self.updateState = ["available": true, "version": ver, "url": z, "sha_url": shaURL ?? ""]
+                if ProcessInfo.processInfo.environment["GROVE_TEST_INSTALL_UPDATE"] == "1" {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.installUpdate() }
+                }
+            }
+        }.resume()
+    }
+
+    private func curl(_ url: String, _ dest: String) -> Bool {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
+        p.arguments = ["-fsSL", "-o", dest, url]
+        p.standardOutput = Pipe(); p.standardError = Pipe()
+        do { try p.run(); p.waitUntilExit(); return p.terminationStatus == 0 } catch { return false }
+    }
+
+    private func sha256Hex(_ path: String) -> String? {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func installUpdate() {
+        guard !installingUpdate, let urlStr = updateState["url"] as? String, !urlStr.isEmpty else { return }
+        let shaStr = updateState["sha_url"] as? String ?? ""
+        installingUpdate = true
+        updateState["installing"] = true
+        updateState["error"] = false
+        let destApp = Bundle.main.bundlePath
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            guard let self = self else { return }
+            let fm = FileManager.default
+            let tmp = fm.temporaryDirectory.appendingPathComponent("grove-update-" + UUID().uuidString)
+            try? fm.createDirectory(at: tmp, withIntermediateDirectories: true)
+            let zip = tmp.appendingPathComponent("Grove.zip")
+            var failure: String? = nil
+            if !self.curl(urlStr, zip.path) { failure = "download failed" }
+            if failure == nil && !shaStr.isEmpty {
+                let shaFile = tmp.appendingPathComponent("SHA256.txt")
+                if self.curl(shaStr, shaFile.path), let expected = try? String(contentsOf: shaFile, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ").first.map(String.init) {
+                    if let got = self.sha256Hex(zip.path), got.lowercased() != expected.lowercased() { failure = "checksum mismatch" }
+                }
+            }
+            let extract = tmp.appendingPathComponent("x")
+            if failure == nil {
+                let up = Process(); up.executableURL = URL(fileURLWithPath: "/usr/bin/unzip"); up.arguments = ["-q", zip.path, "-d", extract.path]
+                up.standardOutput = Pipe(); up.standardError = Pipe()
+                do { try up.run(); up.waitUntilExit(); if up.terminationStatus != 0 { failure = "unzip failed" } } catch { failure = "unzip failed" }
+            }
+            var appSrc: String? = nil
+            if failure == nil {
+                let cand = extract.appendingPathComponent("Grove.app")
+                if fm.fileExists(atPath: cand.path) { appSrc = cand.path }
+                else if let items = try? fm.contentsOfDirectory(at: extract, includingPropertiesForKeys: nil), let a = items.first(where: { $0.pathExtension == "app" }) { appSrc = a.path }
+                if appSrc == nil { failure = "Grove.app missing in zip" }
+            }
+            if let f = failure {
+                DispatchQueue.main.async { self.updateState["installing"] = false; self.updateState["error"] = true; _ = f }
+                self.installingUpdate = false
+                return
+            }
+            // helper script: waits for Grove to quit, swaps the app, reopens
+            let script = tmp.appendingPathComponent("update.sh")
+            let body = """
+            #!/bin/zsh
+            sleep 0.4
+            for i in {1..60}; do
+              pgrep -f "Grove.app/Contents/MacOS/Grove" >/dev/null || break
+              sleep 0.5
+            done
+            rm -rf "\(destApp)"
+            cp -R "\(appSrc!)" "\(destApp)"
+            xattr -dr com.apple.quarantine "\(destApp)" 2>/dev/null
+            open "\(destApp)"
+            rm -rf "\(tmp.path)"
+            """
+            do {
+                try body.write(to: script, atomically: true, encoding: .utf8)
+                try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+                let hp = Process()
+                hp.executableURL = URL(fileURLWithPath: "/bin/zsh")
+                hp.arguments = [script.path]
+                hp.standardInput = FileHandle.nullDevice
+                hp.standardOutput = FileHandle.nullDevice
+                hp.standardError = FileHandle.nullDevice
+                try hp.run()
+            } catch {
+                DispatchQueue.main.async { self.updateState["installing"] = false; self.updateState["error"] = true }
+                self.installingUpdate = false
+                return
+            }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 
     func jump(id: String) {
@@ -1034,6 +1184,8 @@ final class MessageBridge: NSObject, WKScriptMessageHandler {
             }
         case "finishSetup":
             store?.finishSetup()
+        case "installUpdate":
+            store?.installUpdate()
         case "setFavorites":
             if let arr = body["animals"] as? [String] { store?.setFavorites(arr) }
         default:

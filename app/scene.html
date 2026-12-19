@@ -152,6 +152,14 @@
   .legend-row span.item { display: inline-flex; align-items: center; gap: 5px; }
   .legend-row i { display: inline-block; width: 9px; height: 9px; }
   .legend-hint { font-size: 7px; letter-spacing: 1.5px; color: #9b90c4; }
+  #updateBar {
+    display: none; position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: 56px; z-index: 7;
+    background: #ffe9c9; color: #14162b; border: 2px solid #14162b;
+    padding: 5px 12px; font: 800 8px ui-monospace, Menlo, monospace; letter-spacing: 1px;
+    cursor: pointer; box-shadow: 2px 2px 0 #14162b; white-space: nowrap;
+  }
+  #updateBar.err { background: #ffb3b3; }
 </style>
 </head>
 <body>
@@ -208,6 +216,7 @@
     <div id="legendRow" class="legend-row"></div>
     <div class="legend-hint">CLICK A WORKER TO JUMP TO ITS TERMINAL</div>
   </div>
+  <div id="updateBar"></div>
   <div class="tip" id="tip"></div>
 </div>
 <script>
@@ -1470,6 +1479,19 @@ window.groveRender = function (payload) {
     : `${workers.length} WORKER${workers.length === 1 ? "" : "S"} · ${work} WORKING · ${att} NEEDS YOU`;
   const counts = { working: 0, attention: 0, done: 0, idle: 0 };
   for (const w of workers) counts[w.state] = (counts[w.state] || 0) + 1;
+  const ub = document.getElementById("updateBar");
+  if (ub) {
+    const u = payload.update || {};
+    if (u.installing) {
+      ub.className = ""; ub.textContent = "INSTALLING UPDATE…"; ub.style.display = "block";
+    } else if (u.error) {
+      ub.className = "err"; ub.textContent = "UPDATE FAILED — CLICK TO RETRY"; ub.style.display = "block";
+    } else if (u.available) {
+      ub.className = ""; ub.textContent = "↑ UPDATE v" + (u.version || "") + " AVAILABLE — CLICK TO INSTALL"; ub.style.display = "block";
+    } else {
+      ub.style.display = "none";
+    }
+  }
   const legendRow = document.getElementById("legendRow");
   if (legendRow) {
     legendRow.innerHTML = [["working", "working"], ["attention", "needs you"], ["done", "done"], ["idle", "idle"]]
@@ -1531,6 +1553,7 @@ canvas.addEventListener("click", (e) => {
 canvas.addEventListener("contextmenu", (e) => { e.preventDefault(); });
 document.getElementById("quit").addEventListener("click", () => post({ type: "quit" }));
 document.getElementById("themeBtn").addEventListener("click", () => post({ type: "nextTheme" }));
+document.getElementById("updateBar").addEventListener("click", () => post({ type: "installUpdate" }));
 
 // ---------- customise panel ----------
 const PRESET_COLORS = ["#ff8fb6", "#ff7f66", "#ffd76b", "#f6c9a9", "#8a5a3a", "#4a90d9", "#38b2ac", "#7fe08a", "#c9a6ff", "#ffffff", "#2a2136", "#c97834"];
