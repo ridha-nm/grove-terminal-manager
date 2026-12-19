@@ -72,6 +72,13 @@ cd grove-terminal-manager && ./update.sh     # git pull + reinstall
 
 Tagged releases (`v*`) are built by GitHub Actions and attached as `Grove.zip` to the GitHub Release; the app zip is self-contained (`Grove.app/Contents/Resources/install.sh` installs CLI + hooks from inside the bundle).
 
+## Updates (built-in)
+
+- Grove checks `ridha-nm/grove-terminal-manager` latest GitHub Release once a day (or on launch if >20h since last check, or immediately with `GROVE_CHECK_UPDATE_NOW=1`).
+- If a newer version exists, the popup shows an **↑ UPDATE vX.Y AVAILABLE — CLICK TO INSTALL** bar above the legend.
+- Click: downloads `Grove.zip`, verifies `SHA256.txt`, extracts, then a helper script waits for Grove to quit, replaces `/Applications/Grove.app`, clears quarantine and reopens. `~/.grove/` settings/state untouched.
+- Release workflow publishes `Grove.zip` + `SHA256.txt` on `v*` tags. Tag a release: `git tag v0.3.0 && git push origin v0.3.0`.
+
 ## Files
 
 - `bin/grove-status` — writes worker state files (python3, stdlib only)
