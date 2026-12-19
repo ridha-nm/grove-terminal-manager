@@ -1025,14 +1025,23 @@ final class GroveStore: ObservableObject {
             let script = tmp.appendingPathComponent("update.sh")
             let body = """
             #!/bin/zsh
+            # atomic swap: copy the new app next to the old one, verify it, then swap; never leave a hole
             sleep 0.4
             for i in {1..60}; do
               pgrep -f "Grove.app/Contents/MacOS/Grove" >/dev/null || break
               sleep 0.5
             done
-            rm -rf "\(destApp)"
-            cp -R "\(appSrc!)" "\(destApp)"
-            xattr -dr com.apple.quarantine "\(destApp)" 2>/dev/null
+            NEW="\(destApp).new"
+            OLD="\(destApp).old"
+            rm -rf "$NEW" "$OLD"
+            cp -R "\(appSrc!)" "$NEW" || { rm -rf "$NEW"; open "\(destApp)"; exit 1; }
+            xattr -dr com.apple.quarantine "$NEW" 2>/dev/null
+            if [[ ! -x "$NEW/Contents/MacOS/Grove" || ! -f "$NEW/Contents/Info.plist" ]]; then
+              rm -rf "$NEW"; open "\(destApp)"; exit 1
+            fi
+            mv "\(destApp)" "$OLD" 2>/dev/null
+            mv "$NEW" "\(destApp)" || { mv "$OLD" "\(destApp)" 2>/dev/null; open "\(destApp)"; exit 1; }
+            rm -rf "$OLD"
             open "\(destApp)"
             rm -rf "\(tmp.path)"
             """
