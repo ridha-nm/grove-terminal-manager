@@ -2,6 +2,15 @@
 
 User-facing notes for every release. **Adding a release:** add the new `## vX.Y.Z` section at the top, bump `CFBundleShortVersionString` in `app/Info.plist`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. GitHub Actions publishes `Grove.zip` + `SHA256.txt` and uses the matching section below as the GitHub Release body.
 
+## v0.2.5 — 2026-12-21
+
+**Fixes**
+- Updates are now automatic: Grove checks for a new version in the background every 15 minutes and whenever you open the popup, so the `↑ UPDATE` button appears on its own. Click it once to install.
+- Includes everything from v0.2.4: menu bar icon stays visible, clicking a notification no longer closes your VS Code terminal, and Grove uses about 1% CPU when idle.
+
+**How to update**
+- Already running v0.2.3/v0.2.4: click the `↑ UPDATE v0.2.5 AVAILABLE — CLICK TO INSTALL` bar in the popup (or `./update.sh` in your clone).
+
 ## v0.2.4 — 2026-12-21
 
 **Fixes**

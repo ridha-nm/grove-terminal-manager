@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.5 — 2026-12-21
+- Automatic update checks: every 15 minutes while running, on launch, and when the popup opens; GitHub API request uses `reloadIgnoringLocalCacheData`; stops polling once an update is available.
+- Verified pill appears and click-to-install swaps + relaunches the app end to end against the live v0.2.4 release.
+
 ## v0.2.4 — 2026-12-21
 - Replaced SwiftUI `MenuBarExtra` with AppKit `NSStatusItem` + `NSPopover` so the menu bar icon does not disappear after prolonged use.
 - Fixed notification / tile jump closing the VS Code terminal: `code --reuse-window` now only receives an exact, currently-open workspace folder; otherwise it only activates VS Code.

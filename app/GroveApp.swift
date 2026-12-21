@@ -462,6 +462,7 @@ final class GroveStore: ObservableObject {
             self?.refresh()
         }
         RunLoop.main.add(timer!, forMode: .common)
+        lastUpdateCheck = Date().timeIntervalSince1970
         checkForUpdates()
         if ProcessInfo.processInfo.environment["GROVE_DEV_WINDOW"] == "1" {
             DispatchQueue.main.async { [weak self] in
@@ -484,6 +485,8 @@ final class GroveStore: ObservableObject {
     private var updateState: [String: Any] = ["available": false]
     private var installingUpdate = false
     private var lastScan = 0.0
+    private var lastUpdateCheck = 0.0
+    private var updateCheckBusy = false
 
     // scans Terminal.app windows/tabs so already-open / unused terminals show up even without shell integration
     func syncTerminalWindows() {
@@ -696,6 +699,7 @@ final class GroveStore: ObservableObject {
     func refresh() {
         let nowT = Date().timeIntervalSince1970
         if nowT - lastScan > 10.0 { lastScan = nowT; syncTerminalWindows(); syncAgentProcesses() }
+        if nowT - lastUpdateCheck > 15 * 60 { lastUpdateCheck = nowT; checkForUpdates() }
         let fm = FileManager.default
         var out: [Worker] = []
         if let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
@@ -982,15 +986,21 @@ final class GroveStore: ObservableObject {
         let stampFile = groveHome().appendingPathComponent("last-update-check.txt")
         let force = ProcessInfo.processInfo.environment["GROVE_CHECK_UPDATE_NOW"] == "1"
         let now = Date().timeIntervalSince1970
-        if !force, let data = try? Data(contentsOf: stampFile), let txt = String(data: data, encoding: .utf8), let last = Double(txt.trimmingCharacters(in: .whitespacesAndNewlines)), now - last < 20 * 3600 {
+        if updateCheckBusy { return }
+        if !force, (updateState["available"] as? Bool) == true { return }
+        if !force, let data = try? Data(contentsOf: stampFile), let txt = String(data: data, encoding: .utf8), let last = Double(txt.trimmingCharacters(in: .whitespacesAndNewlines)), now - last < 15 * 60 {
             return
         }
         guard let url = URL(string: "https://api.github.com/repos/ridha-nm/grove-terminal-manager/releases/latest") else { return }
+        updateCheckBusy = true
         var req = URLRequest(url: url)
         req.setValue("Grove Updater", forHTTPHeaderField: "User-Agent")
         req.timeoutInterval = 12
+        req.cachePolicy = .reloadIgnoringLocalCacheData
         URLSession.shared.dataTask(with: req) { [weak self] data, _, _ in
-            guard let self = self, let data = data,
+            guard let self = self else { return }
+            defer { DispatchQueue.main.async { self.updateCheckBusy = false } }
+            guard let data = data,
                   let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let tag = obj["tag_name"] as? String else { return }
             try? fm.createDirectory(at: groveHome(), withIntermediateDirectories: true)
@@ -1421,6 +1431,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverDidShow(_ notification: Notification) {
         store?.setWebActive(true)
+        store?.checkForUpdates()
     }
 
     func popoverDidClose(_ notification: Notification) {
