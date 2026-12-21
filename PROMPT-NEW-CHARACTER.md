@@ -140,8 +140,8 @@ yourself:
      --layout 4x4 \
      --name <name> --label "<Label>" \
      --out ~/.grove/animals/<name>.json
-   Use --out ~/.grove/animals/<name>.json for a personal pack: the running app
-   loads it live (same name overrides a built-in), no rebuild needed.
+   Use --out ~/.grove/animals/<name>.json for a personal pack: restart Grove
+   to load it (same name overrides a built-in), no rebuild needed.
    For a built-in pack write to app/animals/<name>.json instead, then run:
    ./build.sh && ./install.sh
 3. To put this character on a specific terminal, either set it in
@@ -176,7 +176,7 @@ cd "/Users/ridhamohamed/Terminal Manager"
   --out ~/.grove/animals/<name>.json
 ```
 
-3. The app reloads `~/.grove/animals/` live every 0.5s — no rebuild needed.
+3. Restart Grove (quit from the popup then reopen) to load `~/.grove/animals/` — animal packs are cached at app start, no rebuild needed.
    To make it a built-in instead: `--out app/animals/<name>.json`, then
    `./build.sh && ./install.sh`.
 4. Assign it to a terminal with the tile pencil (✎), SETTINGS, or

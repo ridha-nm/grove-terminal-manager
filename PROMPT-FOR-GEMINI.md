@@ -159,7 +159,7 @@ cat, dog and mermaid — one animal per message — then wait for my approval.
 ## Where packs go
 
 - Built-ins: `app/animals/*.json` — rebuilt into the app by `./build.sh`
-- Yours: `~/.grove/animals/<name>.json` — loaded live by the running app (same name overrides a built-in)
+- Yours: `~/.grove/animals/<name>.json` — loaded when Grove restarts (same name overrides a built-in)
 - Preview before install: open `preview.html` in Chrome and drop the JSON in, or ask Claude to render it
 - Rebuild the all-in-one gallery: `python3 bin/grove-showcase.py` → `showcase.html`
 

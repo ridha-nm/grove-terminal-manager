@@ -34,9 +34,11 @@ Only agent terminals are tracked (Claude Code / Claude Flash / other agent CLIs)
   - Space — mini-reid: starfield, ringed planet, lunar ground
   - Wild meadow — all other animals: grass, blades, wildflowers
 - **5 backgrounds/themes**: garden (default), ocean, cozy, meadow, space — chosen in SETTINGS or via the THEME button; stored in `~/.grove/config.json`.
+- **Custom animals**: drop packs in `~/.grove/animals/*.json` (same name overrides a built-in); loaded when Grove restarts.
 - **Animals**: SETTINGS → choose up to 3 favourite animals (generic top 3). Terminals rotate through them in a stable order (project, then id) unless a terminal has a manual choice from its ✎ pencil. Empty state shows favourite #1. Changing background never changes animals.
 - **Notifications**: top-right toast with the terminal's animated animal, project name and detail; in-app (no signing needed).
-- **Built-in updates**: checks the latest GitHub Release once a day; shows `↑ UPDATE vX.Y AVAILABLE — CLICK TO INSTALL` in the popup; click downloads, verifies SHA-256, swaps the app and reopens.
+- **Light on the Mac**: idle CPU ~0.1–1.4% (down from 10–20%); animal data cached; UI pushed only on change; animation pauses when the popup is closed and runs at 30fps while open; background scans every 10s (Terminal.app scan skipped when Terminal isn't running).
+- **Built-in updates**: checks the latest GitHub Release on launch, every 15 minutes while running, and when the popup opens; shows `↑ UPDATE vX.Y AVAILABLE — CLICK TO INSTALL` in the popup; click downloads, verifies SHA-256, swaps the app and reopens. Stops checking once an update is available.
 
 ## Install (macOS, Apple Silicon)
 
@@ -58,11 +60,11 @@ Update:
 cd grove-terminal-manager && ./update.sh     # git pull + reinstall
 ```
 
-or just click the update bar inside the app when a new release exists.
+or just click the update bar inside the app when a new release exists (Grove checks automatically).
 
 ## Files
 
-- `app/GroveApp.swift` — menu bar app (MenuBarExtra, WKWebView, notifications/toasts, jumps, window/process scanning, updater)
+- `app/GroveApp.swift` — menu bar app (AppKit `NSStatusItem` + `NSPopover`, WKWebView, notifications/toasts, jumps, window/process scanning, updater)
 - `app/scene.html` — pixel renderer: themes, mini habitats, animals, setup/settings, legend, update bar (no dependencies, no network)
 - `app/animals/*.json` — 41 built-in animal packs (4 states × 4 frames)
 - `app/backgrounds/*.png` — 5 theme backgrounds
