@@ -3,10 +3,11 @@ import AppKit
 import WebKit
 import UserNotifications
 import CryptoKit
+import Combine
 
 // MARK: - Model
 
-struct Worker: Codable, Identifiable {
+struct Worker: Codable, Identifiable, Equatable {
     var id: String
     var kind: String?
     var state: String
@@ -440,6 +441,11 @@ final class GroveStore: ObservableObject {
     private var firstLoad = true
     private var webView: WKWebView?
     private var webReady = false
+    private var webActive = false
+    private var webSeenVisible = false
+    private var webAnimalsSent = false
+    private var animalsCache: [[String: Any]]?
+    private var lastPushSig: Data?
     private var devWindow: NSWindow?
     private var useSystemNotifications = false
 
@@ -482,6 +488,7 @@ final class GroveStore: ObservableObject {
     // scans Terminal.app windows/tabs so already-open / unused terminals show up even without shell integration
     func syncTerminalWindows() {
         if scanBusy { return }
+        guard NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == "com.apple.Terminal" }) else { return }
         scanBusy = true
         let script = """
         tell application "Terminal"
@@ -688,7 +695,7 @@ final class GroveStore: ObservableObject {
 
     func refresh() {
         let nowT = Date().timeIntervalSince1970
-        if nowT - lastScan > 2.5 { lastScan = nowT; syncTerminalWindows(); syncAgentProcesses() }
+        if nowT - lastScan > 10.0 { lastScan = nowT; syncTerminalWindows(); syncAgentProcesses() }
         let fm = FileManager.default
         var out: [Worker] = []
         if let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
@@ -736,9 +743,16 @@ final class GroveStore: ObservableObject {
         DispatchQueue.main.async {
             if self.attentionCount != att { self.attentionCount = att }
             if self.workingCount != work { self.workingCount = work }
-            self.workers = out
+            if self.workers != out { self.workers = out }
         }
-        pushJS()
+        if webReady, webActive {
+            if let win = webView?.window, win.isVisible {
+                webSeenVisible = true
+            } else if webSeenVisible {
+                setWebActive(false)
+            }
+        }
+        pushJS(out)
     }
 
     private func notify(worker: Worker, kind: String, project: String, detail: String, id: String, state: String) {
@@ -877,11 +891,30 @@ final class GroveStore: ObservableObject {
     func attach(_ webView: WKWebView) {
         self.webView = webView
         webReady = false
+        webAnimalsSent = false
+        lastPushSig = nil
+    }
+
+    func setWebActive(_ on: Bool) {
+        webActive = on
+        if on { webSeenVisible = false }
+        guard webReady, let wv = webView else { return }
+        if on {
+            wv.evaluateJavaScript("window.groveSetActive(true)", completionHandler: nil)
+            lastPushSig = nil
+            pushJS(workers)
+        } else {
+            wv.evaluateJavaScript("window.groveSetActive(false)", completionHandler: nil)
+        }
     }
 
     func webDidLoad() {
         webReady = true
-        pushJS()
+        lastPushSig = nil
+        if webActive {
+            webView?.evaluateJavaScript("window.groveSetActive(true)", completionHandler: nil)
+            pushJS(workers)
+        }
         if let testJump = ProcessInfo.processInfo.environment["GROVE_TEST_JUMP"], !testJump.isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
                 self?.webView?.evaluateJavaScript("window.groveJump(\(testJump.debugDescription))", completionHandler: nil)
@@ -894,17 +927,30 @@ final class GroveStore: ObservableObject {
         }
     }
 
-    private func pushJS() {
-        guard webReady, let wv = webView else { return }
-        guard let wdata = try? JSONEncoder().encode(workers),
-              let workersArr = try? JSONSerialization.jsonObject(with: wdata) else { return }
-        let payload: [String: Any] = [
+    private func pushJS(_ list: [Worker]) {
+        guard webReady, webActive, let wv = webView else { return }
+        let cfgData = (try? Data(contentsOf: groveHome().appendingPathComponent("config.json"))) ?? Data()
+        guard let wdata = try? JSONEncoder().encode(list) else { return }
+        let u = updateState
+        let uSig = "\(u["available"] ?? false)|\(u["version"] ?? "")|\(u["installing"] ?? false)|\(u["error"] ?? false)"
+        var sig = wdata
+        sig.append(cfgData)
+        sig.append(Data(uSig.utf8))
+        if sig == lastPushSig { return }
+        lastPushSig = sig
+        guard let workersArr = try? JSONSerialization.jsonObject(with: wdata) else { return }
+        let cfg: [String: Any] = (try? JSONSerialization.jsonObject(with: cfgData)) as? [String: Any] ?? ["theme": "garden"]
+        if animalsCache == nil { animalsCache = loadAnimals() }
+        var payload: [String: Any] = [
             "workers": workersArr,
             "now": Date().timeIntervalSince1970 * 1000,
-            "config": loadConfig(),
-            "animals": loadAnimals(),
+            "config": cfg,
             "update": updateState,
         ]
+        if !webAnimalsSent, let animals = animalsCache {
+            payload["animals"] = animals
+            webAnimalsSent = true
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return }
         wv.evaluateJavaScript("window.groveRender(\(json))", completionHandler: nil)
@@ -1135,25 +1181,75 @@ final class GroveStore: ObservableObject {
         runAppleScript(src)
     }
 
+    private func vscodeStoredFolderPaths() -> Set<String> {
+        let fm = FileManager.default
+        let root = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Code/User/workspaceStorage")
+        guard let dirs = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) else { return [] }
+        var out = Set<String>()
+        for d in dirs {
+            let wj = d.appendingPathComponent("workspace.json")
+            guard let data = try? Data(contentsOf: wj),
+                  let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let f = obj["folder"] as? String,
+                  let url = URL(string: f), url.isFileURL else { continue }
+            out.insert(url.standardizedFileURL.path)
+        }
+        return out
+    }
+
+    // Only returns a folder path that is the exact workspace root of a currently open VS Code window.
+    // Passing anything else to `code --reuse-window` makes VS Code replace that window's workspace, killing its terminals.
+    private func openWorkspaceFolder(cwd: String, code: String) -> String? {
+        let status = runCapture(code, ["--status"])
+        var openNames = Set<String>()
+        for raw in status.split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("|"), let r = line.range(of: "Folder (") else { continue }
+            let rest = line[r.upperBound...]
+            guard let end = rest.range(of: "):") ?? rest.range(of: ")") else { continue }
+            let name = String(rest[..<end.lowerBound])
+            if !name.isEmpty { openNames.insert(name) }
+        }
+        guard !openNames.isEmpty else { return nil }
+        let stored = vscodeStoredFolderPaths()
+        var url = URL(fileURLWithPath: cwd).standardizedFileURL
+        while url.path != "/" && !url.path.isEmpty {
+            let name = url.lastPathComponent
+            if openNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                let path = url.path
+                let sameName = stored.filter { ($0 as NSString).lastPathComponent.caseInsensitiveCompare(name) == .orderedSame }
+                if sameName.count == 1, sameName.contains(path) { return path }
+            }
+            let parent = url.deletingLastPathComponent()
+            if parent.path == url.path { break }
+            url = parent
+        }
+        return nil
+    }
+
     private func jumpVSCode(cwd: String, vscodePid: Int?) {
-        // 1) VS Code CLI: focus the window whose workspace is this terminal's folder
-        //    (several windows can live in the same VS Code process, so activating the process alone can pick the wrong window)
         let candidates = [
             "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code",
             "/opt/homebrew/bin/code",
             "/usr/local/bin/code",
         ]
-        if !cwd.isEmpty, let code = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
+        // 1) Focus the matching open VS Code window only when the terminal's cwd maps to a real open workspace folder.
+        if !cwd.isEmpty, let code = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0) }),
+           let folder = openWorkspaceFolder(cwd: cwd, code: code) {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: code)
-            p.arguments = ["--reuse-window", cwd]
+            p.arguments = ["--reuse-window", folder]
             do {
                 try p.run()
                 p.waitUntilExit()
+                return
             } catch { }
         }
-        // 2) make sure the owning VS Code instance is frontmost
+        // 2) fallback: make sure the owning VS Code instance is frontmost (never opens/switches a workspace)
         if let vp = vscodePid, vp > 1, let app = NSRunningApplication(processIdentifier: pid_t(vp)) {
+            if app.isHidden { app.unhide() }
+            app.activate()
+        } else if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == "com.microsoft.VSCode" }) {
             if app.isHidden { app.unhide() }
             app.activate()
         } else if !cwd.isEmpty && !FileManager.default.fileExists(atPath: "/Applications/Visual Studio Code.app") {
@@ -1242,6 +1338,8 @@ struct ContentView: View {
     var body: some View {
         SceneView(store: store)
             .frame(width: 400, height: 560)
+            .onAppear { store.setWebActive(true) }
+            .onDisappear { store.setWebActive(false) }
     }
 }
 
@@ -1258,21 +1356,74 @@ let GROVE_MENUBAR_ICON = loadMenuBarIcon()
 
 @main
 struct GroveApp: App {
-    @StateObject var store = GroveStore()
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            ContentView(store: store)
-        } label: {
-            HStack(spacing: 3) {
-                Image(nsImage: GROVE_MENUBAR_ICON)
-                if store.attentionCount > 0 {
-                    Text("\(store.attentionCount)!")
-                } else if store.workingCount > 0 {
-                    Text("\(store.workingCount)")
-                }
-            }
+        Settings { EmptyView() }
+    }
+}
+
+// AppKit NSStatusItem instead of SwiftUI MenuBarExtra: MenuBarExtra icons can disappear on macOS after a while.
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    private var store: GroveStore!
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
+    private var cancellables = Set<AnyCancellable>()
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        let s = GroveStore()
+        store = s
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let btn = item.button {
+            btn.image = GROVE_MENUBAR_ICON
+            btn.imagePosition = .imageLeft
+            btn.imageScaling = .scaleProportionallyDown
+            btn.target = self
+            btn.action = #selector(togglePopover(_:))
         }
-        .menuBarExtraStyle(.window)
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.contentSize = NSSize(width: 400, height: 560)
+        pop.delegate = self
+        pop.contentViewController = NSHostingController(rootView: ContentView(store: s))
+        statusItem = item
+        popover = pop
+        updateStatusTitle()
+        s.$attentionCount.combineLatest(s.$workingCount)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _, _ in self?.updateStatusTitle() }
+            .store(in: &cancellables)
+    }
+
+    private func updateStatusTitle() {
+        guard let btn = statusItem?.button, let s = store else { return }
+        if s.attentionCount > 0 {
+            btn.title = "\(s.attentionCount)!"
+        } else if s.workingCount > 0 {
+            btn.title = "\(s.workingCount)"
+        } else {
+            btn.title = ""
+        }
+    }
+
+    @objc private func togglePopover(_ sender: Any?) {
+        guard let item = statusItem, let btn = item.button, let pop = popover else { return }
+        if pop.isShown {
+            pop.performClose(sender)
+        } else {
+            pop.show(relativeTo: btn.bounds, of: btn, preferredEdge: .minY)
+            NSApp.activate(ignoringOtherApps: true)
+            pop.contentViewController?.view.window?.makeKey()
+        }
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        store?.setWebActive(true)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        store?.setWebActive(false)
     }
 }

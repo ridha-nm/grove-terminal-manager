@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.4 — 2026-12-21
+- Replaced SwiftUI `MenuBarExtra` with AppKit `NSStatusItem` + `NSPopover` so the menu bar icon does not disappear after prolonged use.
+- Fixed notification / tile jump closing the VS Code terminal: `code --reuse-window` now only receives an exact, currently-open workspace folder; otherwise it only activates VS Code.
+- Performance: cached animal data and sent it once per WebView, push UI only on change, pause canvas when popup closed and throttle to 30fps while open, scans every 10s and skip Terminal scan when Terminal is not running, avoid republishing unchanged workers.
+- Verified idle CPU ~0.1–1.4%, popup-open native ~1–2% + WebContent ~10–15%, popup-closed WebContent 0%, jump test leaves all VS Code workspaces and Claude PIDs unchanged, popover renders and closes cleanly.
+
 ## v0.2.3 — 2026-12-19
 - Added **mini-reid** (41st animal): 4 states × 4 frames from a 4×4 Gemini action sheet, with its own space mini-habitat (starfield, ringed planet, lunar ground).
 - Fixed sprites floating above the ground: each state anchors its lowest drawn pixel to the tile ground line (handles 64×64 transparent bottom padding; jump frames keep relative lift).

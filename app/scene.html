@@ -1457,25 +1457,62 @@ function layout() {
 }
 
 let started = 0;
-function frame(ts) {
-  if (!started) started = ts;
-  const t = (ts - started) / 1000;
-  if (nowMs) nowMs += 16;
-  drawBackdrop(t);
-  plotRects = [];
-  editRects = [];
-  if (workers.length === 0) {
-    drawEmpty(t);
-  } else {
-    for (let i = 0; i < workers.length; i++) {
-      const col = i % 2, row = Math.floor(i / 2);
-      const x = COL_X[col], y = ROW_Y0 + row * TILE_H;
-      plotRects.push({ x, y, w: TILE_W, h: TILE_H, worker: workers[i] });
-      drawPlot(workers[i], x, y, t, i);
+let hostActive = true;
+let frameToken = 0;
+function isActive() { return hostActive && !document.hidden; }
+function startFrame() {
+  if (!isActive()) return;
+  const token = ++frameToken;
+  started = 0;
+  let lastDraw = 0;
+  function frame(ts) {
+    if (token !== frameToken || !isActive()) return;
+    if (!started) started = ts;
+    if (ts - lastDraw < 33) { requestAnimationFrame(frame); return; }
+    lastDraw = ts;
+    const t = (ts - started) / 1000;
+    if (nowMs) nowMs += 16;
+    drawBackdrop(t);
+    plotRects = [];
+    editRects = [];
+    if (workers.length === 0) {
+      drawEmpty(t);
+    } else {
+      for (let i = 0; i < workers.length; i++) {
+        const col = i % 2, row = Math.floor(i / 2);
+        const x = COL_X[col], y = ROW_Y0 + row * TILE_H;
+        plotRects.push({ x, y, w: TILE_W, h: TILE_H, worker: workers[i] });
+        drawPlot(workers[i], x, y, t, i);
+      }
     }
+    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
+window.groveSetActive = function (on) {
+  hostActive = !!on;
+  if (hostActive) {
+    nowMs = Date.now();
+    startFrame();
+    if (panelOpen) startPanelPreview();
+    if (setupOpen) startSetupPreview();
+  } else {
+    frameToken++;
+    panelToken++;
+    setupToken++;
+  }
+};
+document.addEventListener("visibilitychange", () => {
+  if (isActive()) {
+    startFrame();
+    if (panelOpen) startPanelPreview();
+    if (setupOpen) startSetupPreview();
+  } else {
+    frameToken++;
+    panelToken++;
+    setupToken++;
+  }
+});
 
 // ---------- native bridge ----------
 function post(obj) {
@@ -1495,8 +1532,10 @@ window.groveRender = function (payload) {
   theme = THEMES[incomingTheme] || THEMES.garden;
   theme._key = THEMES[incomingTheme] ? incomingTheme : "garden";
   config = payload.config || {};
-  const packs = (payload.animals || []).filter(Boolean);
-  animals = packs.some(p => p.name === "critter") ? packs.slice() : [BUILTIN_CRITTER].concat(packs);
+  if (payload.animals !== undefined) {
+    const packs = (payload.animals || []).filter(Boolean);
+    animals = packs.some(p => p.name === "critter") ? packs.slice() : [BUILTIN_CRITTER].concat(packs);
+  }
   document.body.style.background = theme.sky[0];
   titleEl.style.color = theme.titleColor;
   titleEl.textContent = "PIXEL " + (config.title || theme.label);
@@ -1646,10 +1685,16 @@ function drawPreviewCanvas(cv, animalName, ts) {
   drawAnimalFrame(grid, palette, S, 60, 108, 0, ctx2);
 }
 const pPreview = document.getElementById("pPreview");
-function panelPreviewTick(ts) {
-  if (!panelOpen) return;
-  requestAnimationFrame(panelPreviewTick);
-  drawPreviewCanvas(pPreview, panelAnimal, ts);
+let panelToken = 0;
+function startPanelPreview() {
+  if (!panelOpen || !isActive()) return;
+  const token = ++panelToken;
+  function tick(ts) {
+    if (token !== panelToken || !panelOpen || !isActive()) return;
+    drawPreviewCanvas(pPreview, panelAnimal, ts);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 }
 
 function openPanelForWorker(id) {
@@ -1659,7 +1704,7 @@ function openPanelForWorker(id) {
   panelSig = "";
   panelOpen = true;
   panelEl.classList.add("open");
-  requestAnimationFrame(panelPreviewTick);
+  startPanelPreview();
   renderPanel(true);
 }
 
@@ -1667,7 +1712,7 @@ function openPanel() {
   panelWorkerId = null;
   panelOpen = true;
   panelEl.classList.add("open");
-  requestAnimationFrame(panelPreviewTick);
+  startPanelPreview();
   if (!panelAnimal) panelAnimal = "critter";
   panelSig = "";
   renderPanel(true);
@@ -1842,7 +1887,7 @@ function openSetup(firstRun) {
     else setupAnimal = (THEME_POOLS[theme._key] && THEME_POOLS[theme._key][0]) || "critter";
   }
   renderSetup(true);
-  requestAnimationFrame(setupPreviewTick);
+  startSetupPreview();
 }
 function closeSetup() {
   setupOpen = false;
@@ -2049,10 +2094,16 @@ function renderSetup(rebuild) {
   setupSig = JSON.stringify([setupAnimal, customFor(setupAnimal), theme._key, workers.map(x => x.project)]);
 }
 
-function setupPreviewTick(ts) {
-  if (!setupOpen) return;
-  requestAnimationFrame(setupPreviewTick);
-  drawPreviewCanvas(sPreview, setupAnimal, ts);
+let setupToken = 0;
+function startSetupPreview() {
+  if (!setupOpen || !isActive()) return;
+  const token = ++setupToken;
+  function tick(ts) {
+    if (token !== setupToken || !setupOpen || !isActive()) return;
+    drawPreviewCanvas(sPreview, setupAnimal, ts);
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 }
 
 function finishSetup() {
@@ -2079,7 +2130,7 @@ sVariant.addEventListener("change", () => {
 
 resize(560);
 window.groveRender({ workers: [], now: Date.now() });
-requestAnimationFrame(frame);
+startFrame();
 </script>
 </body>
 </html>

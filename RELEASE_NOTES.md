@@ -2,6 +2,16 @@
 
 User-facing notes for every release. **Adding a release:** add the new `## vX.Y.Z` section at the top, bump `CFBundleShortVersionString` in `app/Info.plist`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. GitHub Actions publishes `Grove.zip` + `SHA256.txt` and uses the matching section below as the GitHub Release body.
 
+## v0.2.4 — 2026-12-21
+
+**Fixes**
+- Menu bar icon no longer disappears after using Grove for a while.
+- Clicking a notification no longer closes your VS Code terminal and opens a new one.
+- Much lighter on your Mac: idle CPU drops from about 10–20% to about 1%, and animation pauses while the popup is closed.
+
+**How to update**
+- Already running v0.2.3: click the `↑ UPDATE v0.2.4 AVAILABLE — CLICK TO INSTALL` bar in the popup (or `./update.sh` in your clone).
+
 ## v0.2.3 — 2026-12-19
 
 **New**
