@@ -2,6 +2,14 @@
 
 User-facing notes for every release. **Adding a release:** add the new `## vX.Y.Z` section at the top, bump `CFBundleShortVersionString` in `app/Info.plist`, commit, then `git tag vX.Y.Z && git push origin vX.Y.Z`. GitHub Actions publishes `Grove.zip` + `SHA256.txt` and uses the matching section below as the GitHub Release body.
 
+## v0.2.6 — 2026-12-24
+
+**New**
+- Notifications have an X in the top right. Click it to close the notification right away without jumping to the terminal.
+
+**How to update**
+- Already running v0.2.3 or later: click the `↑ UPDATE v0.2.6 AVAILABLE — CLICK TO INSTALL` bar in the popup (or `./update.sh` in your clone).
+
 ## v0.2.5 — 2026-12-21
 
 **Fixes**

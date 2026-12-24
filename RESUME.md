@@ -2,7 +2,7 @@
 
 **Repo:** https://github.com/ridha-nm/grove-terminal-manager (public, MIT)
 **Local:** `/Users/ridhamohamed/Terminal Manager` (branch `main`, tracks origin)
-**Latest release:** `v0.2.5` (assets: `Grove.zip`, `SHA256.txt`), app installed at `/Applications/Grove.app` (v0.2.5, reinstalled 2026-12-21).
+**Latest release:** `v0.2.6` (assets: `Grove.zip`, `SHA256.txt`), app installed at `/Applications/Grove.app` (v0.2.6, 2026-12-24).
 
 ## Current state (all done, deployed, released)
 - Agent terminals tracked: Claude Code hooks + process scan (VS Code / Terminal / iTerm agent CLIs); plain shells ignored.

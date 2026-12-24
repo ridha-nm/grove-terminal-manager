@@ -258,7 +258,29 @@ func resolveToastAnimal(for w: Worker, all: [Worker]) -> ToastAnimal? {
 
 // MARK: - In-app toast (used when system notifications are unavailable, e.g. ad-hoc signed build)
 
+final class ToastCloseButton: NSButton {
+    override func draw(_ dirtyRect: NSRect) {
+        let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: 1, dy: 1))
+        NSColor(calibratedWhite: isHighlighted ? 0.45 : 0.25, alpha: 1).setFill()
+        circle.fill()
+        NSColor(calibratedWhite: 0.6, alpha: 1).setStroke()
+        circle.lineWidth = 1
+        circle.stroke()
+        let b = bounds.insetBy(dx: 6.5, dy: 6.5)
+        let cross = NSBezierPath()
+        cross.move(to: NSPoint(x: b.minX, y: b.minY)); cross.line(to: NSPoint(x: b.maxX, y: b.maxY))
+        cross.move(to: NSPoint(x: b.minX, y: b.maxY)); cross.line(to: NSPoint(x: b.maxX, y: b.minY))
+        cross.lineWidth = 1.8
+        cross.lineCapStyle = .round
+        NSColor.white.setStroke()
+        cross.stroke()
+    }
+    // The toast never becomes key, so the first click must count.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 final class ToastView: NSView {
+    let onClose: () -> Void
     let onTap: () -> Void
     let accent: NSColor
     let kindText: String
@@ -271,7 +293,8 @@ final class ToastView: NSView {
     var timer: Timer?
 
     init(frame: NSRect, kind: String, project: String, detail: String, accent: NSColor,
-         animal: ToastAnimal?, onTap: @escaping () -> Void) {
+         animal: ToastAnimal?, onClose: @escaping () -> Void, onTap: @escaping () -> Void) {
+        self.onClose = onClose
         self.kindText = "GROVE · " + kind.uppercased()
         self.projectText = project
         self.detailText = detail
@@ -281,6 +304,14 @@ final class ToastView: NSView {
         self.frameMs = animal?.frameMs ?? 240
         self.onTap = onTap
         super.init(frame: frame)
+        let close = ToastCloseButton(frame: NSRect(x: bounds.width - 24, y: bounds.height - 24, width: 20, height: 20))
+        close.title = ""
+        close.isBordered = false
+        close.target = self
+        close.action = #selector(closeTapped)
+        close.toolTip = "Close"
+        close.setAccessibilityLabel("Close notification")
+        addSubview(close)
         if frames.count > 1 {
             let t = Timer(timeInterval: max(0.08, frameMs / 1000), repeats: true) { [weak self] _ in
                 guard let self = self else { return }
@@ -364,6 +395,7 @@ final class ToastView: NSView {
         (detailText as NSString).draw(in: NSRect(x: x, y: 11, width: w, height: 14), withAttributes: dAttrs)
     }
 
+    @objc private func closeTapped() { onClose() }
     override func mouseDown(with event: NSEvent) { onTap() }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
@@ -387,7 +419,8 @@ final class ToastManager {
         p.hasShadow = true
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        p.contentView = ToastView(frame: NSRect(origin: .zero, size: rect.size), kind: kind, project: project, detail: detail, accent: accent, animal: animal) { [weak self] in
+        p.contentView = ToastView(frame: NSRect(origin: .zero, size: rect.size), kind: kind, project: project, detail: detail, accent: accent, animal: animal,
+                                  onClose: { [weak self] in self?.dismiss() }) { [weak self] in
             self?.dismiss()
             onTap()
         }

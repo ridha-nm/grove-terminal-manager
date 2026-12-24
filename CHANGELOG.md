@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.2.6 — 2026-12-24
+- Toast close button (top right): dismisses the toast without jumping to the terminal. Clicking elsewhere still jumps; auto-dismiss stays at 6s.
+- Verified with simulated clicks on the toast code: close, jump, and timeout.
+
 ## v0.2.5 — 2026-12-21
 - Automatic update checks: every 15 minutes while running, on launch, and when the popup opens; GitHub API request uses `reloadIgnoringLocalCacheData`; stops polling once an update is available.
 - Verified pill appears and click-to-install swaps + relaunches the app end to end against the live v0.2.4 release.
