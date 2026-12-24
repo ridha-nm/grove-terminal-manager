@@ -26,7 +26,7 @@ Personal tool: each Mac tracks only its own terminals. No team/manager view, no 
 - Click worker tile (or click a notification/toast) → jump to its terminal:
   - VS Code: resolve worker cwd to an exact **currently-open** workspace folder (`code --status` open folder names + `~/Library/Application Support/Code/User/workspaceStorage/*/workspace.json` exact path, walking cwd ancestors; requires unique basename match). Only then run `code --reuse-window <open-workspace-root>` so VS Code focuses that existing window. If no exact open workspace matches, only activate the owning VS Code process (`vscodePid` from process scan, else VS Code app). Never pass a subfolder/unopened cwd — v0.2.3 did that and VS Code replaced the active window's workspace, killing its terminals (the PMB-in-DRB-Hicom bug).
   - Terminal.app / iTerm2: AppleScript selects the tab/window with matching tty.
-- Notifications: in-app toast (click → jump) with the terminal's animated animal icon, project name and detail. (System `UNUserNotificationCenter` is attempted but blocked for ad-hoc-signed apps; toast is the working path.)
+- Notifications: in-app toast (click → jump; X in the top right → close without jumping, v0.2.6+; auto-dismiss after 6s) with the terminal's animated animal icon, project name and detail. (System `UNUserNotificationCenter` is attempted but blocked for ad-hoc-signed apps; toast is the working path.)
 - Built-in lightweight self-update from GitHub Releases (public repo `ridha-nm/grove-terminal-manager`): automatic check on launch, every 15 min while running, and when popup opens → popup pill `↑ UPDATE vX.Y AVAILABLE — CLICK TO INSTALL` → download `Grove.zip`, verify `SHA256.txt`, atomic app swap, reopen.
 - First-run wizard (background + top-3 animals) once; SETTINGS reopens anytime; per-terminal pencil (✎) edits animal only.
 
@@ -88,9 +88,15 @@ Config writes are done by Swift (`saveConfig`) on messages from the web view.
 - New CLI on a tty → idle worker appears; prompt/submit/tool/permission/stop transitions reflected in popup within ~1s.
 - Disabled/closed terminals disappear; plain shell terminals never appear.
 - Click tile → correct VS Code window (folder), Terminal.app tab, iTerm2 tab focused.
-- Toast on attention and on Claude done: animated animal + project + detail; click → jump.
+- Toast on attention and on Claude done: animated animal + project + detail; click → jump; X → close without jumping.
 - Theme change alters backdrop only; animals unchanged.
 - Update flow from release: pill appears; click installs, verifies hash, relaunches; no loop, no missing-bundle window.
+
+### Verified 2026-12-24 (v0.2.6)
+- Build `./build.sh` passed; version `0.2.6`, build `6`.
+- Toast, simulated clicks in a test harness built from the app source: X closes with no jump; clicking the body or animal closes and jumps; no click closes at ~6s; long project names truncate clear of the X.
+- Release workflow success; published `Grove.zip` matches `SHA256.txt`, contains v0.2.6, signature valid. The app in `/Applications` is identical to the published build and running.
+- Not tested: clicking the X by hand on a real toast in the installed app.
 
 ### Verified 2026-12-21 (v0.2.4/v0.2.5)
 - Build `./build.sh` passed; version `0.2.5`, build `5`.

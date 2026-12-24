@@ -13,10 +13,12 @@
   - Fixed notification/tile jump killing VS Code terminals: only runs `code --reuse-window <exact currently-open workspace root>` after verifying via `code --status` + workspaceStorage; otherwise only activates VS Code (never opens/switches workspace). PMB deep subfolder now resolves to DRB-Hicom Setup root.
   - Perf: animal data cached/sent once per WebView, UI pushed only on change, canvas paused when popup closed + throttled 30fps while open, scans every 10s, Terminal scan skipped when Terminal not running, unchanged workers not republished. Idle CPU ~0.1–1.4% (was 12–20%).
 - **v0.2.5**: automatic update checks on launch, every 15 min while running, and on popup open; 15-min stamp throttle; `reloadIgnoringLocalCacheData`; stops polling once update is available.
+- **v0.2.6**: X button in the toast's top right (`ToastCloseButton`) closes it without jumping; clicking elsewhere still jumps, auto-dismiss still 6s.
 - README has screenshots (`docs/screenshots/garden.png`, `space.png`, `ocean.png`); `PROMPT-NEW-CHARACTER.md` added for generating new 4×4 (16-frame) animals from a description or image. Custom `~/.grove/animals/*.json` packs load on Grove restart (cached at app start).
-- README, SPEC.md, CHANGELOG.md, RELEASE_NOTES.md, RESUME.md, PROMPT-NEW-CHARACTER.md, PROMPT-FOR-GEMINI.md updated through v0.2.5.
+- README, SPEC.md, CHANGELOG.md, RELEASE_NOTES.md and RESUME.md updated through v0.2.6. PROMPT files are not affected by v0.2.6.
 
 ## Verified
+- **2026-12-24** (v0.2.6): toast X, body click and 6s timeout tested with simulated clicks; release workflow success; checksum matches; installed app identical to the published build. X not yet clicked by hand on a real toast.
 - **2026-12-21**: `./build.sh` passed; versions `0.2.4`/`0.2.5`; release workflow success for both; assets `Grove.zip` + `SHA256.txt` on GitHub.
 - CPU: idle ~0.1–1.4%; popup open native ~1–2% + WebContent ~10–15%; popup closed WebContent 0%.
 - AppKit status item + popover: opened/rendered/closed cleanly; outside click pauses WebKit.

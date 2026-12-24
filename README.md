@@ -7,7 +7,7 @@ macOS menu bar app. Click the icon → a small pixel-art world where every track
 - **done** — happy pose, mint `✓` bubble (Claude stopped)
 - **idle** — resting, `z z` (agent terminal open but not working)
 
-Click a worker tile → jumps to its terminal (VS Code, Terminal.app, iTerm2). Click the ✎ pencil on a tile → pick that terminal's animal. The menu bar icon shows `N!` when workers need you, `N` while working. When a worker needs attention or finishes, a clickable toast (with that terminal's animated animal) shows the **project name** and what happened; click it to jump to that terminal.
+Click a worker tile → jumps to its terminal (VS Code, Terminal.app, iTerm2). Click the ✎ pencil on a tile → pick that terminal's animal. The menu bar icon shows `N!` when workers need you, `N` while working. When a worker needs attention or finishes, a clickable toast (with that terminal's animated animal) shows the **project name** and what happened; click it to jump to that terminal, or click the X in its top right to close it without jumping.
 
 Only agent terminals are tracked (Claude Code / Claude Flash / other agent CLIs); plain shells are ignored. State lives in `~/.grove/workers/*.json` on your Mac — no terminal output text is stored, only project name, title (truncated), state, cwd, tty.
 
@@ -36,7 +36,7 @@ Only agent terminals are tracked (Claude Code / Claude Flash / other agent CLIs)
 - **5 backgrounds/themes**: garden (default), ocean, cozy, meadow, space — chosen in SETTINGS or via the THEME button; stored in `~/.grove/config.json`.
 - **Custom animals**: drop packs in `~/.grove/animals/*.json` (same name overrides a built-in); loaded when Grove restarts.
 - **Animals**: SETTINGS → choose up to 3 favourite animals (generic top 3). Terminals rotate through them in a stable order (project, then id) unless a terminal has a manual choice from its ✎ pencil. Empty state shows favourite #1. Changing background never changes animals.
-- **Notifications**: top-right toast with the terminal's animated animal, project name and detail; in-app (no signing needed).
+- **Notifications**: top-right toast with the terminal's animated animal, project name and detail; click to jump, X to close, or it closes itself after about 6 seconds; in-app (no signing needed).
 - **Light on the Mac**: idle CPU ~0.1–1.4% (down from 10–20%); animal data cached; UI pushed only on change; animation pauses when the popup is closed and runs at 30fps while open; background scans every 10s (Terminal.app scan skipped when Terminal isn't running).
 - **Built-in updates**: checks the latest GitHub Release on launch, every 15 minutes while running, and when the popup opens; shows `↑ UPDATE vX.Y AVAILABLE — CLICK TO INSTALL` in the popup; click downloads, verifies SHA-256, swaps the app and reopens. Stops checking once an update is available.
 
