@@ -18,7 +18,7 @@
 - README, SPEC.md, CHANGELOG.md, RELEASE_NOTES.md and RESUME.md updated through v0.2.6. PROMPT files are not affected by v0.2.6.
 
 ## Verified
-- **2026-12-24** (v0.2.6): toast X, body click and 6s timeout tested with simulated clicks; release workflow success; checksum matches; installed app identical to the published build. X not yet clicked by hand on a real toast.
+- **2026-12-24** (v0.2.6): toast X, body click and 6s timeout tested with simulated clicks; release workflow success; checksum matches; installed app identical to the published build. X also clicked by hand on a real toast: works.
 - **2026-12-21**: `./build.sh` passed; versions `0.2.4`/`0.2.5`; release workflow success for both; assets `Grove.zip` + `SHA256.txt` on GitHub.
 - CPU: idle ~0.1–1.4%; popup open native ~1–2% + WebContent ~10–15%; popup closed WebContent 0%.
 - AppKit status item + popover: opened/rendered/closed cleanly; outside click pauses WebKit.

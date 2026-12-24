@@ -96,7 +96,7 @@ Config writes are done by Swift (`saveConfig`) on messages from the web view.
 - Build `./build.sh` passed; version `0.2.6`, build `6`.
 - Toast, simulated clicks in a test harness built from the app source: X closes with no jump; clicking the body or animal closes and jumps; no click closes at ~6s; long project names truncate clear of the X.
 - Release workflow success; published `Grove.zip` matches `SHA256.txt`, contains v0.2.6, signature valid. The app in `/Applications` is identical to the published build and running.
-- Not tested: clicking the X by hand on a real toast in the installed app.
+- X clicked by hand on a real toast in the installed app: works (confirmed by the owner).
 
 ### Verified 2026-12-21 (v0.2.4/v0.2.5)
 - Build `./build.sh` passed; version `0.2.5`, build `5`.
